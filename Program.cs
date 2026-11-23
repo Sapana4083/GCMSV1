@@ -162,6 +162,24 @@ builder.Services.AddScoped<IRevertCasePendancyService, RevertCasePendancyService
 builder.Services.AddScoped<IConnectedCaseRepository, ConnectedCaseRepository>();
 builder.Services.AddScoped<IConnectedCaseService, ConnectedCaseService>();
 
+builder.Services.AddScoped<IUserLoginRepository, UserLoginRepository>();
+builder.Services.AddScoped<IUserLoginService, UserLoginService>();
+
+builder.Services.AddScoped<IWrongDecisionRepository, WrongDecisionRepository>();
+builder.Services.AddScoped<IWrongDecisionService, WrongDecisionService>();
+
+builder.Services.AddScoped<IMultiFeedbackRepository, MultiFeedbackRepository>();
+builder.Services.AddScoped<IMultiFeedbackService, MultiFeedbackService>();
+
+builder.Services.AddScoped<IPendingDecisionRepository, PendingDecisionRepository>();
+builder.Services.AddScoped<IPendingDecisionService, PendingDecisionService>();
+
+builder.Services.AddScoped<ICaseDecisionRepository, CaseDecisionRepository>();
+builder.Services.AddScoped<ICaseDecisionService, CaseDecisionService>();
+
+builder.Services.AddScoped<ICaseReopenRepository, CaseReopenRepository>();
+builder.Services.AddScoped<ICaseReopenService, CaseReopenService>();
+
 
 // ============================================================
 // AUTHENTICATION

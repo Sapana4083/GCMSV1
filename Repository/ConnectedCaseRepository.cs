@@ -191,7 +191,10 @@ namespace GCMS.Repository
             }
         }
 
-        // Children seedha linked-cases table se (MINCASE = main case)
+        
+       
+
+        // Fallback lookup from Case Registration (used when SP data is blank)
         public async Task<List<ConnectedCaseRowViewModel>> GetRowsByMainCaseAsync(string mainCase)
         {
             var list = new List<ConnectedCaseRowViewModel>();
@@ -199,15 +202,9 @@ namespace GCMS.Repository
             using var conn = (OracleConnection)_connectionFactory.CreateConnection();
             conn.Open();
 
-            using var cmd = (OracleCommand)conn.CreateCommand();
-            cmd.BindByName = true;
-            cmd.CommandText = @"
-        SELECT TRN_RCSAT_LINKEDCASESID, TRN_RCSAT_CASEUPDATEID, TRN_RCSAT_LINKEDCASESROW,
-               CASE_NO, MINCASE, HDT, APPNAME, CASE_TYPEE, RESPNAME, CTYPE, PURPOSE, DNAME, COURTCODE
-        FROM GCMS.TRN_RCSAT_LINKEDCASES
-        WHERE TRIM(MINCASE) = :mainCase
-        ORDER BY TRN_RCSAT_LINKEDCASESID";
-            cmd.Parameters.Add(new OracleParameter("mainCase", OracleDbType.Varchar2) { Value = mainCase.Trim() });
+            using var cmd = CreateCmd(conn, 7, null, null, out _, out _);
+            cmd.Parameters.Add("P_MINCASE", OracleDbType.Varchar2).Value = mainCase.Trim();
+            cmd.Parameters.Add("P_CURSOR", OracleDbType.RefCursor).Direction = ParameterDirection.Output;
 
             using var r = await cmd.ExecuteReaderAsync();
             while (await r.ReadAsync())
@@ -232,36 +229,19 @@ namespace GCMS.Repository
             return list;
         }
 
-        // Fallback lookup from Case Registration (used when SP data is blank)
         public async Task<ConnectedCaseRowViewModel?> GetCaseRegDetailsAsync(string caseNo, long? caseTypeId)
         {
             using var conn = (OracleConnection)_connectionFactory.CreateConnection();
             conn.Open();
 
-            var sql = @"
-        SELECT C.MCASE_NOO, C.INSTITUTIONDATE, C.HEARINGDATE, C.CASETYPE,
-               A.APPELLANT_NAME, D.DEPENGHI, P.PURPOSEENGHI
-        FROM TRN_RCSAT_CASEREG C
-        LEFT JOIN TRN_RCSAT_APPELLANT A ON A.TRN_RCSAT_CASEREGID = C.TRN_RCSAT_CASEREGID
-        LEFT JOIN TRN_RCSAT_RESPONDENT R ON R.TRN_RCSAT_CASEREGID = C.TRN_RCSAT_CASEREGID
-        LEFT JOIN CM_RCSAT_DEPT D ON D.CM_RCSAT_DEPTID = R.RESPONDENT_DEPARTMENT
-        LEFT JOIN MAST_RCSAT_CSPURPOSE P ON P.MAST_RCSAT_CSPURPOSEID = C.CASE_PURPOSE_NAME
-        WHERE TRIM(C.MCASE_NOO) = :caseNo
-          AND NVL(C.CANCEL, 'F') = 'F'"
-                + (caseTypeId.HasValue ? " AND C.CASETYPE = :caseTypeId" : "")
-                + " AND ROWNUM = 1";
-
-            using var cmd = (OracleCommand)conn.CreateCommand();
-            cmd.BindByName = true;
-            cmd.CommandText = sql;
-            cmd.Parameters.Add(new OracleParameter("caseNo", OracleDbType.Varchar2) { Value = caseNo.Trim() });
-            if (caseTypeId.HasValue)
-                cmd.Parameters.Add(new OracleParameter("caseTypeId", OracleDbType.Int64) { Value = caseTypeId.Value });
+            using var cmd = CreateCmd(conn, 6, null, null, out _, out _);
+            cmd.Parameters.Add("P_CASE_NO", OracleDbType.Varchar2).Value = caseNo.Trim();
+            cmd.Parameters.Add("P_CURSOR", OracleDbType.RefCursor).Direction = ParameterDirection.Output;
 
             using var r = await cmd.ExecuteReaderAsync();
             if (!await r.ReadAsync()) return null;
 
-            return new ConnectedCaseRowViewModel
+            var row = new ConnectedCaseRowViewModel
             {
                 CaseNo = r["MCASE_NOO"]?.ToString(),
                 CaseTypeId = ToLong(r["CASETYPE"]),
@@ -269,9 +249,15 @@ namespace GCMS.Repository
                 AppellantName = r["APPELLANT_NAME"]?.ToString(),
                 RespondentName = r["DEPENGHI"]?.ToString(),
                 Purpose = r["PURPOSEENGHI"]?.ToString(),
-                // Institution date ke liye temporary use (header me kaam aata hai)
+                // Institution date controller isi field se leta hai
                 CaseTypeName = r["INSTITUTIONDATE"] == DBNull.Value ? null : Convert.ToDateTime(r["INSTITUTIONDATE"]).ToString("yyyy-MM-dd")
             };
+
+            // Action 6 case type se filter nahi karta, isliye mismatch par null
+            if (caseTypeId.HasValue && row.CaseTypeId.HasValue && row.CaseTypeId != caseTypeId)
+                return null;
+
+            return row;
         }
 
         private static OracleCommand CreateCmd(OracleConnection conn, int action, long? parentId, long? childId,

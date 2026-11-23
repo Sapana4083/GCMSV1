@@ -1,0 +1,193 @@
+﻿@{
+    ViewData["Title"] = "Multiple Update Case Feedback";
+    var caseTypes = ViewBag.CaseTypeList as List<GCMS.Models.CaseTypeMaster>;
+    var purposes = ViewBag.CasePurposeList as List<GCMS.Models.CasePurposeMaster>;
+}
+
+<div class="container-fluid bg-light rounded-4 m-auto shadow py-4 px-3 mt-3">
+
+    @Html.AntiForgeryToken()
+
+    <div class="d-flex justify-content-between mb-3 border-bottom border-3 pb-3">
+        <h4>Multiple Update Case Feedback</h4>
+
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-secondary" onclick="window.print()" title="Click to print.">
+                <i class="bi bi-printer-fill"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="row mb-3">
+        <div class="col-md-4 mb-3">
+            <label class="form-label">Hearing Date<span class="text-danger">*</span></label>
+            <input type="date" id="HearingDate" class="form-control" />
+            <span class="text-danger" id="errHearingDate"></span>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3 border-bottom border-3 pb-3">
+        <h5 class="mb-0">Feedback Details</h5>
+
+        <div class="d-flex gap-2">
+            <button type="button" id="btnAddRow" class="btn btn-default waves-effect waves-light" title="Add row">
+                <i class="bi bi-plus-lg"></i>
+            </button>
+            <button type="button" id="btnDeleteRow" class="btn btn-default waves-effect waves-light" title="Delete selected rows">
+                <i class="bi bi-trash3"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped" id="tblFeedback">
+            <thead>
+                <tr>
+                    <td width="40"><input type="checkbox" id="chkAll" /></td>
+                    <td width="55">S.no</td>
+                    <th>Case Type<span class="text-danger">*</span></th>
+                    <th>Case No<span class="text-danger">*</span></th>
+                    <th>Appellant Name<span class="text-danger">*</span></th>
+                    <th>Purpose<span class="text-danger">*</span></th>
+                </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+        </table>
+    </div>
+
+    <div class="d-flex justify-content-end gap-2 border-top pt-3">
+        <button type="button" id="btnSubmit" class="btn btn-primary"><i class="bi bi-save"></i> Submit</button>
+        <button type="button" id="btnNew" class="btn btn-success"><i class="bi bi-plus-circle"></i> New</button>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const caseTypeOpts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                                    (caseTypes ?? new List<GCMS.Models.CaseTypeMaster>())
+                                            .Select(c => new { value = c.CaseTypeMastId, text = !string.IsNullOrWhiteSpace(c.CaseType) ? c.CaseType : c.CaseTypeEng })));
+        const purposeOpts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                                    (purposes ?? new List<GCMS.Models.CasePurposeMaster>())
+                                            .Select(p => new { value = p.CasePurposeMastId, text = !string.IsNullOrWhiteSpace(p.CasePurposeEng) ? p.CasePurposeEng : p.CasePurposeName })));
+
+        const el = id => document.getElementById(id);
+        const opts = list => '<option value="">Select an option</option>' +
+            list.map(o => `<option value="${o.value}">${o.text}</option>`).join('');
+
+        function renumber() {
+            document.querySelectorAll('#rows tr').forEach((tr, i) => tr.querySelector('.row-sno').textContent = i + 1);
+        }
+
+        function addRow() {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                        <td><input type="checkbox" class="row-check" /></td>
+                        <td class="row-sno"></td>
+                        <td><select class="row-type form-select">${opts(caseTypeOpts)}</select></td>
+                        <td>
+                            <select class="row-caseNo form-select"><option value="">Select an option</option></select>
+                            <div class="row-loader text-muted small mt-1" style="display:none;">
+                                <span class="spinner-border spinner-border-sm me-1"></span>Loading...
+                            </div>
+                        </td>
+                        <td><input type="text" class="row-appellant form-control" readonly /></td>
+                        <td><select class="row-purpose form-select">${opts(purposeOpts)}</select></td>`;
+            el('rows').appendChild(tr);
+            renumber();
+
+            const typeSel = tr.querySelector('.row-type');
+            const noSel = tr.querySelector('.row-caseNo');
+            const loader = tr.querySelector('.row-loader');
+
+            typeSel.addEventListener('change', async () => {
+                noSel.innerHTML = '<option value="">Select an option</option>';
+                tr.querySelector('.row-appellant').value = '';
+                if (!typeSel.value) return;
+
+                loader.style.display = 'block';
+                noSel.disabled = true;
+                try {
+                    const res = await fetch(`/MultiFeedback/GetCaseNos?caseTypeId=${typeSel.value}`);
+                    const rows = await res.json();
+                    noSel.innerHTML = '<option value="">Select an option</option>' +
+                        rows.map(r => `<option value="${r.value}">${r.text}</option>`).join('');
+                } catch (e) {
+                    console.error(e);
+                    alert('Failed to load case numbers.');
+                } finally {
+                    loader.style.display = 'none';
+                    noSel.disabled = false;
+                }
+            });
+
+            noSel.addEventListener('change', async () => {
+                tr.querySelector('.row-appellant').value = '';
+                if (!noSel.value) return;
+                const res = await fetch(`/MultiFeedback/GetAppellant?caseNo=${encodeURIComponent(noSel.value)}&caseTypeId=${typeSel.value}`);
+                const d = await res.json();
+                tr.querySelector('.row-appellant').value = d.appellantName || '';
+            });
+        }
+
+        el('btnAddRow').addEventListener('click', () => {
+            const last = document.querySelector('#rows tr:last-child');
+            if (last && (!last.querySelector('.row-type').value || !last.querySelector('.row-caseNo').value)) {
+                alert('Please complete the current row first.');
+                return;
+            }
+            addRow();
+        });
+
+        el('btnDeleteRow').addEventListener('click', () => {
+            document.querySelectorAll('.row-check:checked').forEach(c => c.closest('tr').remove());
+            if (!document.querySelector('#rows tr')) addRow();
+            renumber();
+        });
+
+        el('chkAll').addEventListener('change', function () {
+            document.querySelectorAll('.row-check').forEach(c => c.checked = this.checked);
+        });
+
+        el('btnSubmit').addEventListener('click', async () => {
+            el('errHearingDate').textContent = '';
+            if (!el('HearingDate').value) { el('errHearingDate').textContent = 'Hearing Date is required'; return; }
+
+            const rows = [...document.querySelectorAll('#rows tr')].map(tr => ({
+                caseTypeId: tr.querySelector('.row-type').value ? parseInt(tr.querySelector('.row-type').value) : null,
+                caseNo: tr.querySelector('.row-caseNo').value,
+                appellantName: tr.querySelector('.row-appellant').value,
+                purposeId: tr.querySelector('.row-purpose').value ? parseInt(tr.querySelector('.row-purpose').value) : null
+            }));
+
+            el('btnSubmit').disabled = true;
+            try {
+                const res = await fetch('/MultiFeedback/Save', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                    },
+                    body: JSON.stringify({ hearingDate: el('HearingDate').value, rows: rows })
+                });
+                const r = await res.json();
+                alert(r.message);
+                if (r.success) resetForm();
+            } catch (e) {
+                console.error(e);
+                alert('Save failed due to a network or server error.');
+            } finally {
+                el('btnSubmit').disabled = false;
+            }
+        });
+
+        function resetForm() {
+            el('HearingDate').value = '';
+            el('errHearingDate').textContent = '';
+            el('rows').innerHTML = '';
+            addRow();
+        }
+
+        el('btnNew').addEventListener('click', resetForm);
+        addRow();
+    </script>
+}

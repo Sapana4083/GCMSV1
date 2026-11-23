@@ -1,0 +1,190 @@
+﻿@{
+    ViewData["Title"] = "Cases Pending For Decision";
+    var caseTypes = ViewBag.CaseTypeList as List<GCMS.Models.CaseTypeMaster>;
+    var years = ViewBag.Years as List<int>;
+}
+
+<div class="container-fluid bg-light rounded-4 m-auto shadow py-4 px-3 mt-3">
+
+    <div class="d-flex justify-content-between mb-3 border-bottom border-3 pb-3">
+        <h4>Cases Pending For Decision</h4>
+
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-secondary" id="btnPrint" title="Click to print.">
+                <i class="bi bi-printer-fill"></i>
+            </button>
+            <button type="button" class="btn btn-success" id="btnExcel" title="Click to download excel.">
+                <i class="bi bi-file-earmark-excel"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="row mb-3">
+        <div class="col-md-5 mb-3">
+            <label class="form-label">Case Type<span class="text-danger">*</span></label>
+            <select id="CaseTypeId" class="form-select">
+                <option value="">--Select--</option>
+                @if (caseTypes != null)
+                {
+                    foreach (var c in caseTypes)
+                    {
+                        <option value="@c.CaseTypeMastId">@(!string.IsNullOrWhiteSpace(c.CaseType) ? c.CaseType : c.CaseTypeEng)</option>
+                    }
+                }
+            </select>
+            <span class="text-danger" id="errCaseType"></span>
+        </div>
+
+        <div class="col-md-5 mb-3">
+            <label class="form-label">Year<span class="text-danger">*</span></label>
+            <select id="Year" class="form-select">
+                <option value="">--Select--</option>
+                @if (years != null)
+                {
+                    foreach (var y in years)
+                    {
+                        <option value="@y">@y</option>
+                    }
+                }
+            </select>
+            <span class="text-danger" id="errYear"></span>
+        </div>
+
+        <div class="col-md-2 mb-3 d-flex align-items-end gap-2">
+            <button type="button" class="btn btn-primary" id="btnSearch">Search</button>
+            <button type="button" class="btn btn-secondary" id="btnClear">Clear</button>
+        </div>
+    </div>
+
+    <div id="paramsInfo" class="mb-2 text-muted" style="display:none;"></div>
+
+    <div class="table-responsive">
+        <table id="tblPending" class="table table-bordered table-striped">
+            <thead>
+                <tr>
+                    <td width="50">S. No.</td>
+                    <th>Case No.</th>
+                    <th>Old Case No.</th>
+                    <th>Case Type</th>
+                    <th>Case Subject</th>
+                    <th>Case Purpose</th>
+                    <th>Bench Type</th>
+                    <th>Hearing Date</th>
+                    <th>Case Status</th>
+                    <th>Link</th>
+                </tr>
+            </thead>
+            <tbody id="pendingRows">
+                <tr><td colspan="10" class="text-center text-muted py-4">Select Case Type and Year, then click Search.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Decision page ka URL yaha badlo
+        const decisionUrl = '/CaseDecision/Index?caseId=';
+
+        let dt = null;
+        const el = id => document.getElementById(id);
+
+        const esc = v => String(v ?? '')
+            .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+            .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+        function buildRow(r, i) {
+            return '<tr>'
+                + '<td>' + (i + 1) + '</td>'
+                + '<td>' + esc(r.caseNo) + '</td>'
+                + '<td>' + esc(r.oldCaseNo) + '</td>'
+                + '<td>' + esc(r.caseType) + '</td>'
+                + '<td>' + esc(r.caseSubject) + '</td>'
+                + '<td>' + esc(r.casePurpose) + '</td>'
+                + '<td>' + esc(r.benchType) + '</td>'
+                + '<td>' + esc(r.hearingDate) + '</td>'
+                + '<td><span class="text-danger fw-bold">Case Not Decided</span></td>'
+                + '<td><a href="' + decisionUrl + r.caseRegId + '">Click the Link for Case Decision Make</a></td>'
+                + '</tr>';
+        }
+
+        function initTable() {
+            dt = $('#tblPending').DataTable({
+                dom: 'lBfrtip',
+                responsive: true,
+                autoWidth: false,
+                pageLength: 10,
+                lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
+                paging: true,
+                searching: true,
+                ordering: true,
+                info: true,
+                buttons: [
+                    { extend: 'print', title: 'Cases Pending For Decision' },
+                    { extend: 'excelHtml5', title: 'Cases Pending For Decision' }
+                ]
+            });
+            $('.dt-buttons').hide();
+        }
+
+        el('btnSearch').addEventListener('click', async () => {
+            el('errCaseType').textContent = '';
+            el('errYear').textContent = '';
+
+            const typeId = el('CaseTypeId').value;
+            const year = el('Year').value;
+            let ok = true;
+            if (!typeId) { el('errCaseType').textContent = 'Case Type is required'; ok = false; }
+            if (!year) { el('errYear').textContent = 'Year is required'; ok = false; }
+            if (!ok) return;
+
+            try {
+                const res = await fetch(`/PendingDecision/Search?caseTypeId=${typeId}&year=${year}`);
+                const r = await res.json();
+
+                if (dt) { dt.destroy(); dt = null; }
+
+                if (!r.success) {
+                    el('pendingRows').innerHTML = '<tr><td colspan="10" class="text-center text-danger py-4">' + esc(r.message) + '</td></tr>';
+                    return;
+                }
+
+                if (!r.data.length) {
+                    el('pendingRows').innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">No records found.</td></tr>';
+                    el('paramsInfo').style.display = 'none';
+                    return;
+                }
+
+                el('pendingRows').innerHTML = r.data.map(buildRow).join('');
+                el('paramsInfo').style.display = 'block';
+                el('paramsInfo').textContent =
+                    `Case Type: ${el('CaseTypeId').selectedOptions[0].text}; Year: ${year}; Rows: ${r.data.length}`;
+                initTable();
+            } catch (e) {
+                console.error(e);
+                alert('Unable to fetch data.');
+            }
+        });
+
+        el('btnClear').addEventListener('click', () => {
+            el('CaseTypeId').value = '';
+            el('Year').value = '';
+            el('errCaseType').textContent = '';
+            el('errYear').textContent = '';
+            el('paramsInfo').style.display = 'none';
+            if (dt) { dt.destroy(); dt = null; }
+            el('pendingRows').innerHTML =
+                '<tr><td colspan="10" class="text-center text-muted py-4">Select Case Type and Year, then click Search.</td></tr>';
+        });
+
+        el('btnPrint').addEventListener('click', () => window.print());
+
+        el('btnExcel').addEventListener('click', () => {
+            const html = el('tblPending').outerHTML;
+            const a = document.createElement('a');
+            a.href = 'data:application/vnd.ms-excel,' + encodeURIComponent(html);
+            a.download = 'CasesPendingForDecision.xls';
+            a.click();
+        });
+    </script>
+}

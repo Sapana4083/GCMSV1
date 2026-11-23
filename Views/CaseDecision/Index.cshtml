@@ -1,0 +1,322 @@
+﻿@{
+    ViewData["Title"] = "Case Decision";
+    var caseTypes = ViewBag.CaseTypeList as List<GCMS.Models.CaseTypeMaster>;
+    var purposes = ViewBag.PurposeList as List<GCMS.Models.CasePurposeMaster>;
+    var members = ViewBag.MemberList as List<GCMS.Models.MemberItem>;
+}
+
+<div class="container-fluid bg-light rounded-4 m-auto shadow py-4 px-3 mt-3">
+
+    @Html.AntiForgeryToken()
+
+    <div class="d-flex justify-content-between mb-3 border-bottom border-3 pb-3">
+        <h4>Case Decision</h4>
+        <button type="button" class="btn btn-secondary" onclick="window.print()" title="Click to print.">
+            <i class="bi bi-printer-fill"></i>
+        </button>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4 mb-3">
+            <label class="form-label">Case Type<span class="text-danger">*</span></label>
+            <select id="CaseTypeId" class="form-select">
+                <option value="">Select an option</option>
+                @if (caseTypes != null)
+                {
+                    foreach (var c in caseTypes)
+                    {
+                        <option value="@c.CaseTypeMastId">@(!string.IsNullOrWhiteSpace(c.CaseType) ? c.CaseType : c.CaseTypeEng)</option>
+                    }
+                }
+            </select>
+            <span class="text-danger" id="errCaseType"></span>
+        </div>
+
+        <div class="col-md-4 mb-3">
+            <label class="form-label">Case No<span class="text-danger">*</span></label>
+            <select id="CaseNo" class="form-select">
+                <option value="">Select an option</option>
+            </select>
+            <div id="caseNoLoader" class="text-muted small mt-1" style="display:none;">
+                <span class="spinner-border spinner-border-sm me-1"></span>Loading case numbers...
+            </div>
+            <span class="text-danger" id="errCaseNo"></span>
+        </div>
+
+        <div class="col-md-4 mb-3">
+            <label class="form-label">Original Purpose</label>
+            <input type="text" id="OriginalPurpose" class="form-control" readonly />
+        </div>
+
+        <div class="col-md-4 mb-3">
+            <label class="form-label">Appellant Name</label>
+            <input type="text" id="AppellantName" class="form-control" readonly />
+        </div>
+
+        <div class="col-md-4 mb-3">
+            <label class="form-label">Decision Purpose</label>
+            <select id="DecisionPurposeId" class="form-select">
+                <option value="">Select an option</option>
+                @if (purposes != null)
+                {
+                    foreach (var p in purposes)
+                    {
+                        <option value="@p.CasePurposeMastId">@(!string.IsNullOrWhiteSpace(p.CasePurposeEng) ? p.CasePurposeEng : p.CasePurposeName)</option>
+                    }
+                }
+            </select>
+        </div>
+
+        <div class="col-md-4 mb-3">
+            <label class="form-label">Decision Date<span class="text-danger">*</span></label>
+            <input type="date" id="DecisionDate" class="form-control" />
+            <span class="text-danger" id="errDecisionDate"></span>
+        </div>
+
+        <div class="col-md-12 mb-3">
+            <label class="form-label">Upload Decision</label>
+            <input type="file" id="UploadFile" class="form-control" />
+        </div>
+
+        <div class="col-md-4 mb-3">
+            <label class="form-label">File Uploaded</label>
+            <input type="text" id="FileUploaded" class="form-control" readonly />
+        </div>
+
+        <div class="col-md-4 mb-3">
+            <label class="form-label">MCase No</label>
+            <input type="text" id="MCaseNo" class="form-control" readonly />
+        </div>
+    </div>
+
+    <!-- Member Details -->
+    <div class="d-flex justify-content-between align-items-center mt-2 mb-3 border-bottom border-3 pb-3">
+        <h5 class="mb-0">Member Details</h5>
+        <div class="d-flex gap-2">
+            <button type="button" id="btnAddRow" class="btn btn-default waves-effect waves-light" title="Add row">
+                <i class="bi bi-plus-lg"></i>
+            </button>
+            <button type="button" id="btnDeleteRow" class="btn btn-default waves-effect waves-light" title="Delete selected rows">
+                <i class="bi bi-trash3"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="table-responsive mb-3">
+        <table class="table table-bordered table-striped">
+            <thead>
+                <tr>
+                    <td width="40"><input type="checkbox" id="chkAll" /></td>
+                    <td width="55">S.no</td>
+                    <th>Member Name</th>
+                </tr>
+            </thead>
+            <tbody id="memberRows"></tbody>
+        </table>
+    </div>
+
+    <!-- Letter Content -->
+    <h5 class="border-bottom border-3 pb-3 mb-3">Letter Content</h5>
+
+    <div class="row">
+        <div class="col-md-12 mb-3">
+            <label class="form-label">Decision Content</label>
+            <textarea id="DecisionContent" class="form-control" rows="8"></textarea>
+        </div>
+
+        <div class="col-md-6 mb-3">
+            <label class="form-label">Decision Summary</label>
+            <input type="text" id="DecisionSummary" class="form-control" maxlength="500" />
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-end gap-2 border-top pt-3">
+        <button type="button" id="btnSubmit" class="btn btn-primary"><i class="bi bi-save"></i> Submit</button>
+        <button type="button" id="btnNew" class="btn btn-success"><i class="bi bi-plus-circle"></i> New</button>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const memberOpts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                                                    (members ?? new List<GCMS.Models.MemberItem>()).Select(m => new { value = m.Id, text = m.Name })));
+
+        const el = id => document.getElementById(id);
+        const memberOptions = () => '<option value="">Select an option</option>' +
+            memberOpts.map(o => `<option value="${o.value}">${o.text}</option>`).join('');
+
+        const courtCode = '@ViewBag.CourtCode';
+
+        // ---------- Case Type -> Case No ----------
+        el('CaseTypeId').addEventListener('change', async function () {
+            el('CaseNo').innerHTML = '<option value="">Select an option</option>';
+            el('OriginalPurpose').value = ''; el('AppellantName').value = ''; el('MCaseNo').value = '';
+            if (!this.value) return;
+
+            el('caseNoLoader').style.display = 'block';
+            el('CaseNo').disabled = true;
+            try {
+                const res = await fetch(`/CaseDecision/GetCaseNos?caseTypeId=${this.value}`);
+                const rows = await res.json();
+                el('CaseNo').innerHTML = '<option value="">Select an option</option>' +
+                    rows.map(r => `<option value="${r.value}" data-regid="${r.caseRegId ?? ''}">${r.text}</option>`).join('');
+            } catch (e) {
+                console.error(e);
+                alert('Failed to load case numbers.');
+            } finally {
+                el('caseNoLoader').style.display = 'none';
+                el('CaseNo').disabled = false;
+            }
+        });
+
+        // ---------- Case No -> details ----------
+        el('CaseNo').addEventListener('change', async function () {
+            el('OriginalPurpose').value = ''; el('AppellantName').value = '';
+            el('MCaseNo').value = this.value;
+            const regId = this.selectedOptions[0]?.dataset.regid;
+            if (!this.value || !regId) return;
+
+            const res = await fetch(`/CaseDecision/GetCaseInfo?caseRegId=${regId}`);
+            const d = await res.json();
+            if (!d) return;
+            el('AppellantName').value = d.appellantName || '';
+            el('OriginalPurpose').value = d.originalPurpose || '';
+        });
+
+        el('UploadFile').addEventListener('change', function () {
+            el('FileUploaded').value = this.files[0]?.name || '';
+        });
+
+        // ---------- Members grid ----------
+        function renumber() {
+            document.querySelectorAll('#memberRows tr').forEach((tr, i) => tr.querySelector('.row-sno').textContent = i + 1);
+        }
+
+        function addMemberRow() {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                        <td><input type="checkbox" class="row-check" /></td>
+                        <td class="row-sno"></td>
+                        <td><select class="row-member form-select">${memberOptions()}</select></td>`;
+            el('memberRows').appendChild(tr);
+            renumber();
+        }
+
+        el('btnAddRow').addEventListener('click', () => {
+            const last = document.querySelector('#memberRows tr:last-child .row-member');
+            if (last && !last.value) { alert('Please select a member in the current row first.'); return; }
+            addMemberRow();
+        });
+
+        el('btnDeleteRow').addEventListener('click', () => {
+            document.querySelectorAll('.row-check:checked').forEach(c => c.closest('tr').remove());
+            if (!document.querySelector('#memberRows tr')) addMemberRow();
+            renumber();
+        });
+
+        el('chkAll').addEventListener('change', function () {
+            document.querySelectorAll('.row-check').forEach(c => c.checked = this.checked);
+        });
+
+        // ---------- Submit ----------
+        function clearErrors() {
+            ['errCaseType', 'errCaseNo', 'errDecisionDate'].forEach(id => el(id).textContent = '');
+        }
+
+        el('btnSubmit').addEventListener('click', async () => {
+            clearErrors();
+            let ok = true;
+            if (!el('CaseTypeId').value) { el('errCaseType').textContent = 'Case Type is required'; ok = false; }
+            if (!el('CaseNo').value) { el('errCaseNo').textContent = 'Case No is required'; ok = false; }
+            if (!el('DecisionDate').value) { el('errDecisionDate').textContent = 'Decision Date is required'; ok = false; }
+            if (!ok) return;
+
+            const memberIds = [...document.querySelectorAll('.row-member')]
+                .map(s => s.value).filter(v => v).map(Number);
+
+            const fd = new FormData();
+            fd.append('CaseTypeId', el('CaseTypeId').value);
+            fd.append('CaseTypeName', el('CaseTypeId').selectedOptions[0].text);
+            fd.append('CaseNo', el('CaseNo').value);
+            fd.append('CaseRegId', el('CaseNo').selectedOptions[0].dataset.regid || '');
+            fd.append('AppellantName', el('AppellantName').value);
+            fd.append('OriginalPurpose', el('OriginalPurpose').value);
+            fd.append('DecisionPurposeId', el('DecisionPurposeId').value);
+            fd.append('DecisionDate', el('DecisionDate').value);
+            fd.append('DecisionContent', el('DecisionContent').value);
+            fd.append('DecisionSummary', el('DecisionSummary').value);
+            fd.append('membersJson', JSON.stringify(memberIds));
+            if (el('UploadFile').files[0]) fd.append('UploadFile', el('UploadFile').files[0]);
+
+            el('btnSubmit').disabled = true;
+            try {
+                const res = await fetch('/CaseDecision/Save', {
+                    method: 'POST',
+                    headers: { 'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value },
+                    body: fd
+                });
+                const r = await res.json();
+                alert(r.message);
+                if (r.success) resetForm();
+            } catch (e) {
+                console.error(e);
+                alert('Save failed due to a network or server error.');
+            } finally {
+                el('btnSubmit').disabled = false;
+            }
+        });
+
+        function resetForm() {
+            ['CaseTypeId', 'DecisionPurposeId', 'DecisionDate', 'OriginalPurpose', 'AppellantName',
+                'FileUploaded', 'MCaseNo', 'DecisionContent', 'DecisionSummary', 'UploadFile']
+                .forEach(id => el(id).value = '');
+            el('CaseNo').innerHTML = '<option value="">Select an option</option>';
+            el('memberRows').innerHTML = '';
+            addMemberRow();
+            clearErrors();
+        }
+
+        el('btnNew').addEventListener('click', resetForm);
+        addMemberRow();
+
+        // ---------- Prefill (Pending Decision page se aane par) ----------
+        const prefill = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                                                    ViewBag.Prefill as GCMS.Models.CaseDecisionInfo,
+                    new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase }));
+
+        async function applyPrefill() {
+            if (!prefill || !prefill.caseTypeId) return;
+
+            el('CaseTypeId').value = prefill.caseTypeId;
+
+            el('caseNoLoader').style.display = 'block';
+            el('CaseNo').disabled = true;
+            try {
+                const res = await fetch(`/CaseDecision/GetCaseNos?caseTypeId=${prefill.caseTypeId}`);
+                const rows = await res.json();
+
+                el('CaseNo').innerHTML = '<option value="">Select an option</option>' +
+                    rows.map(r => `<option value="${r.value}" data-regid="${r.caseRegId ?? ''}">${r.text}</option>`).join('');
+
+                // Case No ko value ya regId se match karo
+                const target = [...el('CaseNo').options].find(o =>
+                    (o.value || '').trim() === (prefill.caseNo || '').trim() ||
+                    o.dataset.regid === String(prefill.caseRegId));
+
+                if (target) el('CaseNo').value = target.value;
+            } catch (e) {
+                console.error(e);
+                alert('Failed to load case numbers.');
+            } finally {
+                el('caseNoLoader').style.display = 'none';
+                el('CaseNo').disabled = false;
+            }
+
+            el('AppellantName').value = prefill.appellantName || '';
+            el('OriginalPurpose').value = prefill.originalPurpose || '';
+            el('MCaseNo').value = prefill.caseNo || '';
+        }
+
+        applyPrefill();
+    </script>
+}

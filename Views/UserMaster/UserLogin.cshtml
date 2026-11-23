@@ -19,6 +19,7 @@
     <!-- Main Form Body -->
     <div class="panel-body">
         <form id="userLoginForm">
+            @Html.AntiForgeryToken()
             <div class="row g-3">
                 <div class="col-md-4">
                     <label class="form-label">User Name <span class="required-asterisk">*</span></label>
@@ -184,7 +185,7 @@
 
     <!-- Footer Actions -->
     <div class="footer-actions">
-        <button type="button" class="btn btn-submit"><i class="bi bi-save me-1"></i> SUBMIT</button>
+        <button type="button" id="btnSubmit" class="btn btn-submit"><i class="bi bi-save me-1"></i> SUBMIT</button>
         <button type="button" class="btn btn-new"><i class="bi bi-plus-circle-fill me-1"></i> NEW</button>
     </div>
 </div>
@@ -232,5 +233,99 @@
                 tbody.querySelectorAll('tr').forEach((row, i) => row.children[1].textContent = i + 1);
             });
         });
+
+        let currentUserId = 0;
+
+        document.getElementById('btnSubmit').addEventListener('click', async () => {
+            const roleRow = document.querySelector('#userRolesBody tbody tr');
+            const courtRow = document.querySelector('#accessibleCourtsBody tbody tr');
+
+            if (!roleRow || !courtRow) {
+                alert('Please add the User Role and Accessible Court details.');
+                return;
+            }
+
+            const num = v => v && v.trim() ? parseInt(v, 10) : null;
+            const roleSel = roleRow.querySelector('select');
+            const dates = roleRow.querySelectorAll('input[type="date"]');
+            const courtInputs = courtRow.querySelectorAll('input[type="text"]');
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+
+            if (!roleSel || dates.length < 2 || courtInputs.length < 3) {
+                alert('The User Roles or Accessible Courts row is not configured correctly.');
+                return;
+            }
+
+            const payload = {
+                axUsersId: currentUserId,
+                userName: document.getElementById('userName').value.trim(),
+                password: document.getElementById('password').value,
+                email: document.getElementById('email').value.trim(),
+                userCat: document.getElementById('category').value,
+                memName: document.getElementById('name').value,
+                ssoId: document.getElementById('ssoId').value.trim(),
+                userGroup: roleSel.selectedIndex > 0 ? roleSel.value : null,
+                startDate: dates[0].value || null,
+                endDate: dates[1].value || null,
+                // Current view uses text inputs; replace these with ID-valued
+                // dropdowns when department/court master lists are available.
+                deptName: num(courtInputs[0].value),
+                courtTypeId: num(courtInputs[1].value),
+                courtName: num(courtInputs[2].value),
+                isDefault: courtRow.querySelector('td:last-child input[type="checkbox"]')?.checked ? 'T' : 'F'
+            };
+
+            if (!payload.userName) {
+                alert('User Name is required.');
+                return;
+            }
+            if (!payload.email) {
+                alert('E-Mail is required.');
+                return;
+            }
+            if (currentUserId === 0 && !payload.password.trim()) {
+                alert('Password is required.');
+                return;
+            }
+            if (!payload.userGroup || !payload.startDate) {
+                alert('Role and Assigned From are required.');
+                return;
+            }
+            if (!token) {
+                alert('Anti-forgery token was not found. Please refresh the page.');
+                return;
+            }
+
+            const submitButton = document.getElementById('btnSubmit');
+            submitButton.disabled = true;
+
+            try {
+                const res = await fetch('/UserLogin/SaveUserLogin', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': token
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!res.ok) {
+                    throw new Error('Request failed: ' + res.status);
+                }
+
+                const r = await res.json();
+                alert(r.message || (r.success ? 'Saved successfully.' : 'Save failed.'));
+
+                if (r.success) {
+                    currentUserId = r.axUsersId;
+                }
+            } catch (error) {
+                console.error(error);
+                alert('Save failed due to a network or server error.');
+            } finally {
+                submitButton.disabled = false;
+            }
+        });
+
     </script>
 }

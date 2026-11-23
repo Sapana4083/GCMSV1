@@ -9,21 +9,59 @@ namespace GCMS.Controllers
         private readonly IRoleService _roleService;
         private readonly IMenuService _menuService;
         private readonly IRoleMenuMappingService _roleMenuService;
-           
-        
+
+        private readonly IUserLoginService _serviceUserLogin;
+
+
+
         public UserMasterController(
             IRoleService roleService,
             IMenuService menuService,
-            IRoleMenuMappingService roleMenuService)
+            IRoleMenuMappingService roleMenuService,
+            IUserLoginService serviceUserLogin
+            )
+
+
         {
             _roleService = roleService;
             _menuService = menuService;
             _roleMenuService = roleMenuService;
+            _serviceUserLogin = serviceUserLogin;
         }
 
-        public IActionResult UserLogin()
+        //public IActionResult UserLogin()
+        //{
+        //    return View();
+        //}
+
+        [HttpGet]
+        public IActionResult UserLogin() => View();
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<JsonResult> SaveUserLogin([FromBody] UserLogin model)
         {
-            return View();
+            try
+            {
+                if (string.IsNullOrWhiteSpace(model.UserName))
+                    return Json(new { success = false, message = "User Name is required." });
+
+                if (model.AxUsersId == 0 && string.IsNullOrWhiteSpace(model.Password))
+                    return Json(new { success = false, message = "Password is required." });
+
+                if (string.IsNullOrWhiteSpace(model.Email))
+                    return Json(new { success = false, message = "E-Mail is required." });
+
+                if (string.IsNullOrWhiteSpace(model.UserGroup) || model.StartDate == null)
+                    return Json(new { success = false, message = "Role and Assigned From are required." });
+
+                var (id, status) = await _serviceUserLogin.SaveAsync(model);
+                return Json(new { success = true, axUsersId = id, message = status });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = ex.Message });
+            }
         }
 
         public async Task<IActionResult> Roles(int pageNo = 1, int rowCnt = 9999999)

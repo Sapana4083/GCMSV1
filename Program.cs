@@ -180,6 +180,9 @@ builder.Services.AddScoped<ICaseDecisionService, CaseDecisionService>();
 builder.Services.AddScoped<ICaseReopenRepository, CaseReopenRepository>();
 builder.Services.AddScoped<ICaseReopenService, CaseReopenService>();
 
+builder.Services.AddScoped<ICaveatRegistrationRepository, CaveatRegistrationRepository>();
+builder.Services.AddScoped<ICaveatRegistrationService, CaveatRegistrationService>();
+
 
 // ============================================================
 // AUTHENTICATION

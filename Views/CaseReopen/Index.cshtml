@@ -3,6 +3,28 @@
     var caseTypes = ViewBag.CaseTypeList as List<GCMS.Models.CaseTypeMaster>;
 }
 
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<style>
+    .select2-container {
+        width: 100% !important;
+    }
+
+        .select2-container .select2-selection--single {
+            height: 38px !important;
+            display: flex;
+            align-items: center;
+        }
+
+    .select2-container--default .select2-selection--single .select2-selection__rendered {
+        line-height: 1.5 !important;
+        padding-left: 12px;
+    }
+
+    .select2-container--default .select2-selection--single .select2-selection__arrow {
+        height: 36px !important;
+    }
+</style>
+
 <div class="container-fluid bg-light rounded-4 m-auto shadow py-4 px-3 mt-3">
 
     @Html.AntiForgeryToken()
@@ -14,7 +36,7 @@
     <div class="row">
         <div class="col-md-4 mb-3">
             <label class="form-label">Case Type<span class="text-danger">*</span></label>
-            <select id="CaseTypeId" class="form-select multiple" multiple="multiple" name="states[]">
+            <select id="CaseTypeId" class="form-select">
                 <option value="">Select an option</option>
                 @if (caseTypes != null)
                 {
@@ -119,6 +141,9 @@
 </div>
 
 @section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    
+
     <script>
         const el = id => document.getElementById(id);
         const mainIds = ['AppellantName', 'RespondentDept', 'AdvocateName', 'DecisionDate', 'DecisionType'];
@@ -127,28 +152,38 @@
 
         function clear(ids) { ids.forEach(id => el(id).value = ''); }
 
-        $(document).ready(function () {
-            $('.multiple').select2();
+        // Chaaron dropdowns par Select2 (built-in search box ke saath)
+        $(function () {
+            $('#CaseTypeId, #CaseNo, #ExCaseTypeId, #ExCaseNo').select2({
+                width: '100%',
+                placeholder: 'Select an option'
+            });
         });
+
+        // Select2 ki value badalne ke baad display refresh
+        function setSelect(id, value) {
+            $('#' + id).val(value).trigger('change.select2');
+        }
 
         // Case type -> case no dropdown (generic)
         async function loadCases(typeSel, noSel, loader, decidedOnly) {
-            el(noSel).innerHTML = empty;
+            $('#' + noSel).html(empty).trigger('change.select2');
             if (!el(typeSel).value) return;
 
             el(loader).style.display = 'block';
-            el(noSel).disabled = true;
+            $('#' + noSel).prop('disabled', true);
             try {
                 const res = await fetch(`/CaseReopen/GetCases?caseTypeId=${el(typeSel).value}&decidedOnly=${decidedOnly}`);
                 const rows = await res.json();
-                el(noSel).innerHTML = empty +
-                    rows.map(r => `<option value="${r.caseRegId}">${r.caseNo}</option>`).join('');
+                $('#' + noSel)
+                    .html(empty + rows.map(r => `<option value="${r.caseRegId}">${r.caseNo}</option>`).join(''))
+                    .trigger('change.select2');
             } catch (e) {
                 console.error(e);
                 alert('Failed to load case numbers.');
             } finally {
                 el(loader).style.display = 'none';
-                el(noSel).disabled = false;
+                $('#' + noSel).prop('disabled', false);
             }
         }
 
@@ -163,25 +198,30 @@
             Object.entries(map).forEach(([key, id]) => el(id).value = d[key] || '');
         }
 
-        el('CaseTypeId').addEventListener('change', () => {
+        // jQuery events (Select2 native change fire nahi karta)
+        $('#CaseTypeId').on('change', function () {
             clear(mainIds);
             loadCases('CaseTypeId', 'CaseNo', 'caseNoLoader', true);
         });
 
-        el('ExCaseTypeId').addEventListener('change', () => {
+        $('#ExCaseTypeId').on('change', function () {
             clear(exIds);
             loadCases('ExCaseTypeId', 'ExCaseNo', 'exLoader', false);
         });
 
-        el('CaseNo').addEventListener('change', () => fillDetails('CaseNo', {
-            appellantName: 'AppellantName', respondentDept: 'RespondentDept',
-            advocateName: 'AdvocateName', decisionDate: 'DecisionDate', decisionType: 'DecisionType'
-        }));
+        $('#CaseNo').on('change', function () {
+            fillDetails('CaseNo', {
+                appellantName: 'AppellantName', respondentDept: 'RespondentDept',
+                advocateName: 'AdvocateName', decisionDate: 'DecisionDate', decisionType: 'DecisionType'
+            });
+        });
 
-        el('ExCaseNo').addEventListener('change', () => fillDetails('ExCaseNo', {
-            appellantName: 'ExAppellantName', respondentDept: 'ExRespondentDept',
-            advocateName: 'ExAdvocateName', decisionType: 'ExDecisionType'
-        }));
+        $('#ExCaseNo').on('change', function () {
+            fillDetails('ExCaseNo', {
+                appellantName: 'ExAppellantName', respondentDept: 'ExRespondentDept',
+                advocateName: 'ExAdvocateName', decisionType: 'ExDecisionType'
+            });
+        });
 
         function clearErrors() { el('errCaseType').textContent = ''; el('errCaseNo').textContent = ''; }
 
@@ -233,10 +273,10 @@
         });
 
         function resetForm() {
-            el('CaseTypeId').value = '';
-            el('ExCaseTypeId').value = '';
-            el('CaseNo').innerHTML = empty;
-            el('ExCaseNo').innerHTML = empty;
+            setSelect('CaseTypeId', '');
+            setSelect('ExCaseTypeId', '');
+            $('#CaseNo').html(empty).trigger('change.select2');
+            $('#ExCaseNo').html(empty).trigger('change.select2');
             clear(mainIds);
             clear(exIds);
             clearErrors();

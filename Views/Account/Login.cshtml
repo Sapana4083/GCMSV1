@@ -26,7 +26,7 @@
         animation: bgShift 16s ease infinite;
     }
 
-    @@keyframes bgShift {
+    /* @@keyframes bgShift {
         0% {
             background-position: 0% 50%;
         }
@@ -38,7 +38,7 @@
         100% {
             background-position: 0% 50%;
         }
-    }
+    } */
 
     .login-page-wrapper {
         position: relative;
@@ -92,7 +92,7 @@
         opacity: 0.2;
     }
 
-    @@keyframes float {
+    /* @@keyframes float {
         0%, 100% {
             transform: translateY(0) translateX(0) scale(1);
         }
@@ -104,7 +104,7 @@
         66% {
             transform: translateY(20px) translateX(-15px) scale(0.95);
         }
-    }
+    } */
 
     /* Card */
     .login-card-outer {
@@ -120,7 +120,7 @@
         box-shadow: 0 25px 60px rgba(0,0,0,0.45);
     }
 
-    @@keyframes borderGlow {
+    /* @@keyframes borderGlow {
         0% {
             background-position: 0% 50%;
         }
@@ -132,7 +132,7 @@
         100% {
             background-position: 0% 50%;
         }
-    }
+    } */
 
     .card.login-card {
         background: rgba(255,255,255,0.97);
@@ -248,7 +248,7 @@
             transform: translateY(0);
         }
 
-    @@keyframes btnGrad {
+    /* @@keyframes btnGrad {
         0% {
             background-position: 0% 50%;
         }
@@ -260,7 +260,7 @@
         100% {
             background-position: 0% 50%;
         }
-    }
+    } */
 
     #loader {
         position: absolute;
@@ -325,10 +325,12 @@
         <div class="card login-card">
             <div class="card-body p-0">
 
-                <div class="text-center my-1">
+                @* <div class="text-center my-1">
                     <img src="~/images/gcms_logo.png" />
                 </div>
-                <hr />
+                <hr /> *@
+
+                <h3 class="text-center">Rajasthan Civil Services Appellate Tribunal Court</h3>
 
                 <div class="signin-title">Sign In</div>
 

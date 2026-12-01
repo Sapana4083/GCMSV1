@@ -1,0 +1,195 @@
+﻿@{
+    ViewData["Title"] = "Caveat Registration";
+    var advocates = ViewBag.Advocates as List<GCMS.Models.CaveatLookupItem> ?? new();
+    var departments = ViewBag.Departments as List<GCMS.Models.CaveatLookupItem> ?? new();
+    var designations = ViewBag.Designations as List<GCMS.Models.CaveatLookupItem> ?? new();
+}
+
+<div class="container-fluid bg-light rounded-4 m-auto shadow py-4 px-3 mt-3">
+
+    @Html.AntiForgeryToken()
+
+    <div class="d-flex justify-content-between mb-3 border-bottom border-3 pb-3">
+        <h4>Caveat Registration</h4>
+        <button type="button" class="btn btn-secondary" onclick="window.print()" title="Click to print.">
+            <i class="bi bi-printer-fill"></i>
+        </button>
+    </div>
+
+    <div class="row">
+        <div class="col-md-3 mb-3">
+            <label class="form-label">Manual Caveat Number<span class="text-danger">*</span></label>
+            <input type="text" id="ManualNo" class="form-control" maxlength="100" />
+            <span class="text-danger" id="errManualNo"></span>
+        </div>
+
+        <div class="col-md-3 mb-3">
+            <label class="form-label">Caveat Receiving Date<span class="text-danger">*</span></label>
+            <input type="date" id="ReceivingDate" class="form-control" />
+            <span class="text-danger" id="errReceivingDate"></span>
+        </div>
+
+        <div class="col-md-3 mb-3">
+            <label class="form-label">Caveater Type<span class="text-danger">*</span></label>
+            <select id="CaveatType" class="form-select">
+                <option value="">-- Select --</option>
+                <option value="Government">Government</option>
+                <option value="Private">Private</option>
+                <option value="Other">Other</option>
+            </select>
+            <span class="text-danger" id="errCaveatType"></span>
+        </div>
+
+        <div class="col-md-3 mb-3">
+            <label class="form-label">Caveat Advocate Name<span class="text-danger">*</span></label>
+            <select id="AdvocateId" class="form-select">
+                <option value="">Select an option</option>
+                @foreach (var a in advocates)
+                {
+                    <option value="@a.Id">@a.Name</option>
+                }
+            </select>
+            <span class="text-danger" id="errAdvocate"></span>
+        </div>
+
+        <div class="col-md-3 mb-3">
+            <label class="form-label">Impugned Order Date<span class="text-danger">*</span></label>
+            <input type="date" id="ImpugnedDate" class="form-control" />
+            <span class="text-danger" id="errImpugnedDate"></span>
+        </div>
+
+        <div class="col-md-5 mb-3">
+            <label class="form-label">Impugned Order Issuer Department Name<span class="text-danger">*</span></label>
+            <select id="IssuerDeptId" class="form-select">
+                <option value="">Select an option</option>
+                @foreach (var d in departments)
+                {
+                    <option value="@d.Id">@d.Name</option>
+                }
+            </select>
+            <span class="text-danger" id="errDept"></span>
+        </div>
+
+        <div class="col-md-4 mb-3">
+            <label class="form-label">Employee Name For Which Caveat Is Filed</label>
+            <input type="text" id="EmployeeName" class="form-control" maxlength="200" />
+        </div>
+
+        <div class="col-md-3 mb-3">
+            <label class="form-label">Employee Designation<span class="text-danger">*</span></label>
+            <select id="DesignationId" class="form-select">
+                <option value="">Select an option</option>
+                @foreach (var d in designations)
+                {
+                    <option value="@d.Id">@d.Name</option>
+                }
+            </select>
+            <span class="text-danger" id="errDesignation"></span>
+        </div>
+
+        <div class="col-md-3 mb-3">
+            <label class="form-label d-block">Disposed</label>
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" id="Disposed" disabled title="Not stored by the procedure" />
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-end gap-2 border-top pt-3">
+        <button type="button" id="btnSubmit" class="btn btn-primary"><i class="bi bi-save"></i> Submit</button>
+        <button type="button" id="btnNew" class="btn btn-success"><i class="bi bi-plus-circle"></i> New</button>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const el = id => document.getElementById(id);
+        const errIds = ['errManualNo', 'errReceivingDate', 'errCaveatType', 'errAdvocate', 'errImpugnedDate', 'errDept', 'errDesignation'];
+        const today = () => new Date().toISOString().slice(0, 10);
+        let duplicate = false;
+
+        function setDefaults() {
+            el('ReceivingDate').value = today();
+            el('ImpugnedDate').value = today();
+        }
+
+        function clearErrors() { errIds.forEach(id => el(id).textContent = ''); }
+
+        // Duplicate check (Action 2)
+        el('ManualNo').addEventListener('blur', async function () {
+            duplicate = false;
+            el('errManualNo').textContent = '';
+            const v = this.value.trim();
+            if (!v) return;
+
+            try {
+                const res = await fetch(`/CaveatRegistration/CheckNumber?manualNumber=${encodeURIComponent(v)}`);
+                const d = await res.json();
+                if (d.exists) {
+                    duplicate = true;
+                    el('errManualNo').textContent = 'Manual Caveat Number already exists.';
+                }
+            } catch (e) { console.error(e); }
+        });
+
+        el('btnSubmit').addEventListener('click', async () => {
+            clearErrors();
+            let ok = true;
+            const need = (id, err, msg) => { if (!el(id).value.trim()) { el(err).textContent = msg; ok = false; } };
+
+            need('ManualNo', 'errManualNo', 'Manual Caveat Number is required');
+            need('ReceivingDate', 'errReceivingDate', 'Receiving Date is required');
+            need('CaveatType', 'errCaveatType', 'Caveater Type is required');
+            need('AdvocateId', 'errAdvocate', 'Advocate Name is required');
+            need('ImpugnedDate', 'errImpugnedDate', 'Impugned Order Date is required');
+            need('IssuerDeptId', 'errDept', 'Department Name is required');
+            need('DesignationId', 'errDesignation', 'Designation is required');
+
+            if (duplicate) { el('errManualNo').textContent = 'Manual Caveat Number already exists.'; ok = false; }
+            if (!ok) return;
+
+            const num = v => v ? parseInt(v) : null;
+            const payload = {
+                manualCaveatNumber: el('ManualNo').value.trim(),
+                receivingDate: el('ReceivingDate').value,
+                caveatType: el('CaveatType').value,
+                advocateId: num(el('AdvocateId').value),
+                impugnedOrderDate: el('ImpugnedDate').value,
+                issuerDeptId: num(el('IssuerDeptId').value),
+                employeeName: el('EmployeeName').value.trim() || null,
+                designationId: num(el('DesignationId').value)
+            };
+
+            el('btnSubmit').disabled = true;
+            try {
+                const res = await fetch('/CaveatRegistration/Save', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const r = await res.json();
+                alert(r.message);
+                if (r.success) resetForm();
+            } catch (e) {
+                console.error(e);
+                alert('Save failed due to a network or server error.');
+            } finally {
+                el('btnSubmit').disabled = false;
+            }
+        });
+
+        function resetForm() {
+            ['ManualNo', 'CaveatType', 'AdvocateId', 'IssuerDeptId', 'EmployeeName', 'DesignationId']
+                .forEach(id => el(id).value = '');
+            duplicate = false;
+            clearErrors();
+            setDefaults();
+        }
+
+        el('btnNew').addEventListener('click', resetForm);
+        setDefaults();
+    </script>
+}

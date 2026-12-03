@@ -236,10 +236,6 @@ namespace GCMS.Controllers
     //    Text = a.AdvName
     //})
     //.ToList();
-
-
-
-
         }
 
         #endregion

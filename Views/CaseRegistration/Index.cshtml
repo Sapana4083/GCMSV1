@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = "Case Registration";
     Layout = "~/Views/Shared/_Layout.cshtml";
-
+    var isEdit = Model.Id > 0;
     var Department = ViewBag.OrderList as List<GCMS.Models.RcsatDepartmentMaster> ?? new();
     var CaseType = ViewBag.CaseTypeList as List<GCMS.Models.CaseTypeMaster> ?? new();
     var CaseSubject = ViewBag.CaseSubjectList as List<GCMS.Models.CaseSubjectMaster> ?? new();
@@ -197,7 +197,8 @@
                         <label asp-for="CaseNumber"></label>
                         <span class="required">*</span>
                         <input asp-for="CaseNumber"
-                               class="form-control" />
+                               class="form-control"
+                               readonly="@isEdit" />
 
                     </div>
                     <div class="col-md-2 mb-4">
@@ -287,7 +288,8 @@
 
                         <select asp-for="CaseTypeId"
                                 asp-items="Model.CaseTypes"
-                                class="form-select">
+                                class="form-select"
+                                disabled="@isEdit">
 
                             <option value="">Select</option>
                             @foreach (var ct in CaseType)
@@ -298,6 +300,12 @@
                             }
 
                         </select>
+
+                        @if (isEdit)
+                        {
+                            @* disabled field form me submit nahi hota, isliye value hidden field se jaati hai *@
+                            <input type="hidden" name="CaseTypeId" value="@Model.CaseTypeId" />
+                        }
 
                         <span asp-validation-for="CaseTypeId"
                               class="text-danger"></span>
@@ -426,7 +434,7 @@
 
             <div class="card-header">
 
-                Appellant Details 
+                Appellant Details
 
             </div>
 
@@ -551,7 +559,7 @@
             </div>
 
         </div>
-    <div id="step3" class="step-panel">
+        <div id="step3" class="step-panel">
 
             <div class="card">
 
@@ -651,7 +659,7 @@
                 </div>
 
             </div>
-    <div id="step4" class="step-panel">
+            <div id="step4" class="step-panel">
 
                 <div class="card">
 
@@ -687,71 +695,71 @@
                                 </thead>
 
                                 <tbody id="privatePartyRows">
-    @{
-        var parties = (Model.PrivateParties != null && Model.PrivateParties.Count > 0)
-            ? Model.PrivateParties
-            : new List<GCMS.Models.ViewModels.PrivatePartyRowViewModel> { new() };
-    }
+                                    @{
+                                        var parties = (Model.PrivateParties != null && Model.PrivateParties.Count > 0)
+                                            ? Model.PrivateParties
+                                            : new List<GCMS.Models.ViewModels.PrivatePartyRowViewModel> { new() };
+                                    }
 
-    @for (int i = 0; i < parties.Count; i++)
-    {
-        <tr>
-            <td>
-                <input type="checkbox" class="row-check private-party-select" />
-            </td>
+                                    @for (int i = 0; i < parties.Count; i++)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <input type="checkbox" class="row-check private-party-select" />
+                                            </td>
 
-            <td class="serial-cell">@(i + 1)</td>
+                                            <td class="serial-cell">@(i + 1)</td>
 
-            <td>
-                <input name="PrivateParties[@i].PartyName" value="@parties[i].PartyName" class="form-control" />
-            </td>
+                                            <td>
+                                                <input name="PrivateParties[@i].PartyName" value="@parties[i].PartyName" class="form-control" />
+                                            </td>
 
-            <td>
-                <input name="PrivateParties[@i].Designation" value="@parties[i].Designation" class="form-control" />
-            </td>
+                                            <td>
+                                                <input name="PrivateParties[@i].Designation" value="@parties[i].Designation" class="form-control" />
+                                            </td>
 
-            <td>
-                <select name="PrivateParties[@i].AdvocateId" class="form-select">
-                    <option value="">Select Advocate</option>
+                                            <td>
+                                                <select name="PrivateParties[@i].AdvocateId" class="form-select">
+                                                    <option value="">Select Advocate</option>
 
-                    @if (PrivateAdv != null)
-                    {
-                        foreach (var advocate in PrivateAdv)
-                        {
-                            <option value="@advocate.MastRcsatAdvocateId"
-                                    selected="@(parties[i].AdvocateId?.ToString() == advocate.MastRcsatAdvocateId.ToString())">
-                                @advocate.AdvEngHi
-                            </option>
-                        }
-                    }
-                </select>
-            </td>
-        </tr>
-    }
-</tbody>
+                                                    @if (PrivateAdv != null)
+                                                    {
+                                                        foreach (var advocate in PrivateAdv)
+                                                        {
+                                                            <option value="@advocate.MastRcsatAdvocateId"
+                                                                    selected="@(parties[i].AdvocateId?.ToString() == advocate.MastRcsatAdvocateId.ToString())">
+                                                                @advocate.AdvEngHi
+                                                            </option>
+                                                        }
+                                                    }
+                                                </select>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
                             </table>
 
                             <div class="text-end">
 
-					<button type="button"
-							id="btnBack3"
-							class="btn btn-secondary">
+                                <button type="button"
+                                        id="btnBack3"
+                                        class="btn btn-secondary">
 
-						<< Previous
+                                    << Previous
 
-					</button>
+                                    </button>
 
-					<button type="button"
-							id="btnFinish"
-							class="btn btn-success">
+                                    <button type="button"
+                                            id="btnFinish"
+                                            class="btn btn-success">
 
-						Finish Registration
+                                        Finish Registration
 
-					</button>
+                                    </button>
 
-				</div>
-                        </div>
-                        @* 
+                                </div>
+                            </div>
+                            @* 
 				<div class="row">
 					<div class="col-md-4 mb-4">
 
@@ -811,12 +819,12 @@
 
 				</div> *@
 
+                        </div>
+
                     </div>
 
                 </div>
-
-            </div>
-</form>
+            </form>
 
 
             @section Scripts {

@@ -220,6 +220,11 @@ namespace GCMS.Controllers
             var Designation = await _DesignationService.GetDesignationDDL(1, 1000);
             ViewBag.DesignationList = Designation;
 
+            var allDesignations = await _DesignationService.GetAllAsync(1, 999999999);
+            ViewBag.DesignationList = allDesignations
+                .Where(d => d.InActive != "1")      // inactive hata do
+                .ToList();
+
             var courtCode = HttpContext.Session.GetString("CourtCode") ?? "0";
 
             var AppleantAdvocate = await _AdvocateService.GetAdvocatesByCourtCodeAsync(courtCode.ToString());

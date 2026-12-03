@@ -3,20 +3,17 @@
 @{
     ViewData["Title"] = "Case Registration";
     Layout = "~/Views/Shared/_Layout.cshtml";
-    // var states = ViewBag.StateList as List<GCMS.Models.StateMaster>;
-    var Department = ViewBag.OrderList as List<GCMS.Models.RcsatDepartmentMaster>;
-    var CaseType = ViewBag.CaseTypeList as List<GCMS.Models.CaseTypeMaster>;
-    var CaseSubject = ViewBag.CaseSubjectList as List<GCMS.Models.CaseSubjectMaster>;
-    var CasePurpose = ViewBag.CasePurposeList as List<GCMS.Models.CasePurposeMaster>;
-    var Bench = ViewBag.BenchList as List<GCMS.Models.BenchTypeMaster>;
-    var District = ViewBag.DistrictList as List<GCMS.Models.DistrictMaster>;
-    var Designation = ViewBag.DesignationList as List<GCMS.Models.DesignationMaster>;
-    var AppleantAdv = ViewBag.AppleantAdvocateList as List<GCMS.Models.AdvocateMaster>;
-    var RespodentAdv = ViewBag.RespondentAdvocateList as List<GCMS.Models.AdvocateMaster>;
-    var PrivateAdv = ViewBag.PrivateAdvocateList as List<GCMS.Models.AdvocateMaster>;
 
-    // var PrivateAdv = ViewBag.PrivateAdvocateList as List<SelectListItem>;
-
+    var Department = ViewBag.OrderList as List<GCMS.Models.RcsatDepartmentMaster> ?? new();
+    var CaseType = ViewBag.CaseTypeList as List<GCMS.Models.CaseTypeMaster> ?? new();
+    var CaseSubject = ViewBag.CaseSubjectList as List<GCMS.Models.CaseSubjectMaster> ?? new();
+    var CasePurpose = ViewBag.CasePurposeList as List<GCMS.Models.CasePurposeMaster> ?? new();
+    var Bench = ViewBag.BenchList as List<GCMS.Models.BenchTypeMaster> ?? new();
+    var District = ViewBag.DistrictList as List<GCMS.Models.DistrictMaster> ?? new();
+    var Designation = ViewBag.DesignationList as List<GCMS.Models.DesignationMaster> ?? new();
+    var AppleantAdv = ViewBag.AppleantAdvocateList as List<GCMS.Models.AdvocateMaster> ?? new();
+    var RespodentAdv = ViewBag.RespondentAdvocateList as List<GCMS.Models.AdvocateMaster> ?? new();
+    var PrivateAdv = ViewBag.PrivateAdvocateList as List<GCMS.Models.AdvocateMaster> ?? new();
 }
 
 <style>
@@ -429,7 +426,7 @@
 
             <div class="card-header">
 
-                Appellant Details
+                Appellant Details 
 
             </div>
 
@@ -690,38 +687,48 @@
                                 </thead>
 
                                 <tbody id="privatePartyRows">
-                                    <tr>
-                                        <td>
-                                            <input type="checkbox" class="row-check private-party-select" />
-                                        </td>
+    @{
+        var parties = (Model.PrivateParties != null && Model.PrivateParties.Count > 0)
+            ? Model.PrivateParties
+            : new List<GCMS.Models.ViewModels.PrivatePartyRowViewModel> { new() };
+    }
 
-                                        <td class="serial-cell">1</td>
+    @for (int i = 0; i < parties.Count; i++)
+    {
+        <tr>
+            <td>
+                <input type="checkbox" class="row-check private-party-select" />
+            </td>
 
-                                        <td>
-                                            <input name="PrivateParties[0].PartyName" class="form-control" />
-                                        </td>
+            <td class="serial-cell">@(i + 1)</td>
 
-                                        <td>
-                                            <input name="PrivateParties[0].Designation" class="form-control" />
-                                        </td>
+            <td>
+                <input name="PrivateParties[@i].PartyName" value="@parties[i].PartyName" class="form-control" />
+            </td>
 
-                                        <td>
-                                            <select asp-for="PrivateAdvocateId" class="form-select">
-                                                <option value="">Select Advocate</option>
+            <td>
+                <input name="PrivateParties[@i].Designation" value="@parties[i].Designation" class="form-control" />
+            </td>
 
-                                                @if (PrivateAdv != null)
-                                                {
-                                                    foreach (var advocate in PrivateAdv)
-                                                    {
-                                                        <option value="@advocate.MastRcsatAdvocateId">
-                                                            @advocate.AdvEngHi
-                                                        </option>
-                                                    }
-                                                }
-                                            </select>
-                                        </td>
-                                    </tr>
-                                </tbody>
+            <td>
+                <select name="PrivateParties[@i].AdvocateId" class="form-select">
+                    <option value="">Select Advocate</option>
+
+                    @if (PrivateAdv != null)
+                    {
+                        foreach (var advocate in PrivateAdv)
+                        {
+                            <option value="@advocate.MastRcsatAdvocateId"
+                                    selected="@(parties[i].AdvocateId?.ToString() == advocate.MastRcsatAdvocateId.ToString())">
+                                @advocate.AdvEngHi
+                            </option>
+                        }
+                    }
+                </select>
+            </td>
+        </tr>
+    }
+</tbody>
                             </table>
 
                             <div class="text-end">
@@ -735,7 +742,7 @@
 					</button>
 
 					<button type="button"
-							id="btnFinish"z
+							id="btnFinish"
 							class="btn btn-success">
 
 						Finish Registration
@@ -810,290 +817,655 @@
 
             </div>
 </form>
-@section Scripts {
 
-            <partial name="_ValidationScriptsPartial" />
 
-            <script>
-                $(document).ready(function() {
-                    function showStep(step) {
-                        $(".step-panel").removeClass("active");
-                        $("#step" + step).addClass("active");
+            @section Scripts {
 
-                        $(".wizard-step").removeClass("active");
-                        $("#wizard" + step).addClass("active");
-                    }
+                <partial name="_ValidationScriptsPartial" />
 
-                    function value(name) {
-                        return $("[name='" + name + "']").val();
-                    }
+                <script>
+                   
+                    $(document).ready(function () {
 
-                    function isChecked(name) {
-                        return $("[name='" + name + "']").is(":checked");
-                    }
+                        // ============================================
+                        // 1. STEP NAVIGATION
+                        // ============================================
 
-                    function alertRequired(message) {
-                        alert(message);
-                        return false;
-                    }
+                        function showStep(step) {
+                            $(".step-panel").removeClass("active");
+                            $("#step" + step).addClass("active");
 
-                    function validateStep1() {
-                        if (!value("InstitutionDate")) return alertRequired("Please enter Institution Date.");
-                        if (!value("CaseNumber")) return alertRequired("Please enter Case Number.");
-                        if (!value("CaseTypeId")) return alertRequired("Please select Case Type.");
-                        if (!value("CaseSubjectId")) return alertRequired("Please select Case Subject.");
-                        if (!value("CasePurposeId")) return alertRequired("Please select Case Purpose.");
-                        if (!value("HearingDate")) return alertRequired("Please enter Hearing Date.");
-                        if (!value("BenchTypeId")) return alertRequired("Please select Bench Type.");
-
-                        var caseNo = value("CaseNumber");
-                        if (caseNo.length !== 10 || caseNo.indexOf("/") === -1) {
-                            return alertRequired("Please enter valid Case Number. Format should be 12345/2026.");
+                            $(".wizard-step").removeClass("active");
+                            $("#wizard" + step).addClass("active");
                         }
 
-                        var parts = caseNo.split("/");
-                        if (parts[0].length !== 5 || parts[1].length !== 4) {
-                            return alertRequired("Please enter valid Case Number. Format should be 12345/2026.");
+
+                        // ============================================
+                        // 2. COMMON HELPER FUNCTIONS
+                        // ============================================
+
+                        // Always return string to avoid undefined/type errors.
+                        function value(name) {
+                            return String($("[name='" + name + "']").val() ?? "").trim();
                         }
 
-                        if (isChecked("IsImpungned") && !value("DateofImpugnedOrder")) {
-                            return alertRequired("Please enter Date of Impugned Order.");
+                        function isChecked(name) {
+                            return $("[name='" + name + "']").is(":checked");
                         }
 
-                        if (value("DateofImpugnedOrder") && value("InstitutionDate")) {
-                            if (new Date(value("DateofImpugnedOrder")) > new Date(value("InstitutionDate"))) {
-                                return alertRequired("Date of Impugned Order cannot be greater than Institution Date.");
+                        function alertRequired(message) {
+                            alert(message);
+                            return false;
+                        }
+
+                        function getResponseValue(response, camelCaseName, pascalCaseName) {
+                            if (!response) return undefined;
+
+                            if (response[camelCaseName] !== undefined) {
+                                return response[camelCaseName];
                             }
+
+                            return response[pascalCaseName];
                         }
 
-                        if (value("InstitutionDate") && value("HearingDate")) {
-                            if (new Date(value("InstitutionDate")) > new Date(value("HearingDate"))) {
-                                return alertRequired("Hearing Date must be greater than or equal to Institution Date.");
-                            }
+                        function isSuccess(response) {
+                            return getResponseValue(response, "success", "Success") === true;
                         }
 
-                        return true;
-                    }
-
-                    function validateStep2() {
-                        if (!value("AppellantName")) return alertRequired("Please enter Appellant Name.");
-                        if (!value("DesignationId")) return alertRequired("Please select Appellant Designation.");
-                        if (!value("DistrictId")) return alertRequired("Please select Appellant District.");
-
-                        var mobile = value("MobileNumber");
-                        if (mobile && mobile.length !== 10) return alertRequired("Please enter valid Appellant Mobile Number.");
-
-                        var advMobile = value("AdvocateMobile");
-                        if (advMobile && advMobile.length !== 10) return alertRequired("Please enter valid Appellant Advocate Mobile Number.");
-
-                        return true;
-                    }
-
-                    function validateStep3() {
-                        if (!value("DepartmentId")) return alertRequired("Please select Respondent Department.");
-
-                        var respMobile = value("RespondentAdvocateMobile");
-                        if (respMobile && respMobile.length !== 10) {
-                            return alertRequired("Please enter valid Respondent Advocate Mobile Number.");
+                        function getMessage(response) {
+                            return String(
+                                getResponseValue(response, "message", "Message")
+                                || "Unable to process request."
+                            );
                         }
 
-                        return true;
-                    }
 
-                    $("#DepartmentId").on("change", function() {
+                        // ============================================
+                        // 3. STEP 1 VALIDATION - BASIC DETAILS
+                        // ============================================
 
-                        var departmentId = $(this).val();
+                        function validateStep1() {
 
-                        var respondentDropdown = $("#RespondentAdvocateId");
+                            if (!value("InstitutionDate"))
+                                return alertRequired("Please enter Institution Date.");
 
-                        respondentDropdown.empty();
-                        respondentDropdown.append(
-                            '<option value="">Select Respondent Advocate</option>'
-                        );
+                            if (!value("CaseNumber"))
+                                return alertRequired("Please enter Case Number.");
 
-                        if (!departmentId) {
-                            console.log("No department selected");
-                            return;
-                        }
+                            if (!value("CaseTypeId"))
+                                return alertRequired("Please select Case Type.");
 
-                        $.ajax({
-                            url: '@Url.Action("GetRespondentAdvocates", "CaseRegistration")',
-                            type: 'GET',
-                            data: {
-                                departmentId: departmentId
-                            },
+                            if (!value("CaseSubjectId"))
+                                return alertRequired("Please select Case Subject.");
 
-                            beforeSend: function() {
-                                console.log("Calling Controller...");
-                            },
+                            if (!value("CasePurposeId"))
+                                return alertRequired("Please select Case Purpose.");
 
-                            success: function(response) {
+                            if (!value("HearingDate"))
+                                return alertRequired("Please enter Hearing Date.");
 
-                                console.log("Controller Response:", response);
+                            if (!value("BenchTypeId"))
+                                return alertRequired("Please select Bench Type.");
 
-                                if (!isSuccess(response)) {
-                                    alert(getMessage(response));
-                                    return;
-                                }
 
-                                var data = getResponseValue(
-                                    response,
-                                    "data",
-                                    "Data"
+                            // Case Number Format: 12345/2026
+
+                            var caseNo = value("CaseNumber");
+
+                            if (!/^\d{5}\/\d{4}$/.test(caseNo)) {
+                                return alertRequired(
+                                    "Please enter valid Case Number. Format should be 12345/2026."
                                 );
+                            }
 
-                                console.log("Advocate Data:", data);
 
-                                if (!data || data.length === 0) {
-                                    respondentDropdown.append(
-                                        '<option value="">No Advocate Found</option>'
+                            // Impugned Order Validation
+
+                            if (isChecked("IsImpungned") && !value("DateofImpugnedOrder")) {
+                                return alertRequired(
+                                    "Please enter Date of Impugned Order."
+                                );
+                            }
+
+
+                            // Impugned Order Date Validation
+
+                            var impugnedDate = value("DateofImpugnedOrder");
+                            var institutionDate = value("InstitutionDate");
+                            var hearingDate = value("HearingDate");
+
+                            if (impugnedDate && institutionDate && impugnedDate > institutionDate) {
+                                return alertRequired(
+                                    "Date of Impugned Order cannot be greater than Institution Date."
+                                );
+                            }
+
+
+                            // Hearing Date Validation
+
+                            if (institutionDate && hearingDate && institutionDate > hearingDate) {
+                                return alertRequired(
+                                    "Hearing Date must be greater than or equal to Institution Date."
+                                );
+                            }
+
+                            return true;
+                        }
+
+
+                        // ============================================
+                        // 4. STEP 2 VALIDATION - APPELLANT DETAILS
+                        // ============================================
+
+                        function validateStep2() {
+
+                            if (!value("AppellantName"))
+                                return alertRequired("Please enter Appellant Name.");
+
+                            if (!value("DesignationId"))
+                                return alertRequired("Please select Appellant Designation.");
+
+                            if (!value("DistrictId"))
+                                return alertRequired("Please select Appellant District.");
+
+
+                            var mobile = value("MobileNumber");
+
+                            if (mobile && !/^\d{10}$/.test(mobile)) {
+                                return alertRequired(
+                                    "Please enter valid Appellant Mobile Number."
+                                );
+                            }
+
+
+                            var advocateMobile = value("AdvocateMobile");
+
+                            if (advocateMobile && !/^\d{10}$/.test(advocateMobile)) {
+                                return alertRequired(
+                                    "Please enter valid Appellant Advocate Mobile Number."
+                                );
+                            }
+
+                            return true;
+                        }
+
+
+                        // ============================================
+                        // 5. STEP 3 VALIDATION - RESPONDENT DETAILS
+                        // ============================================
+
+                        function validateStep3() {
+
+                            if (!value("DepartmentId")) {
+                                return alertRequired(
+                                    "Please select Respondent Department."
+                                );
+                            }
+
+
+                            var respondentMobile = value("RespondentAdvocateMobile");
+
+                            if (respondentMobile && !/^\d{10}$/.test(respondentMobile)) {
+                                return alertRequired(
+                                    "Please enter valid Respondent Advocate Mobile Number."
+                                );
+                            }
+
+                            return true;
+                        }
+
+
+                        // ============================================
+                        // 6. RESPONDENT ADVOCATE AJAX
+                        // ============================================
+
+                        // Saved Advocate ID for Edit Mode
+
+                        var savedRespondentAdvocateId =
+                            String('@Model.RespondentAdvocateId'.trim());
+
+
+                        function loadRespondentAdvocates(departmentId, selectedId) {
+
+                            var respondentDropdown = $("#RespondentAdvocateId");
+
+                            // Reset dropdown
+
+                            respondentDropdown.empty();
+
+                            respondentDropdown.append(
+                                $("<option></option>")
+                                    .val("")
+                                    .text("Select Respondent Advocate")
+                            );
+
+
+                            departmentId = String(departmentId ?? "").trim();
+
+                            if (!departmentId) {
+                                return;
+                            }
+
+
+                            $.ajax({
+
+                                url: '@Url.Action("GetRespondentAdvocates", "CaseRegistration")',
+
+                                type: "GET",
+
+                                data: {
+                                    departmentId: departmentId
+                                },
+
+                                success: function (response) {
+
+                                    console.log("Controller Response:", response);
+
+
+                                    if (!isSuccess(response)) {
+                                        alert(getMessage(response));
+                                        return;
+                                    }
+
+
+                                    var data = getResponseValue(
+                                        response,
+                                        "data",
+                                        "Data"
                                     );
-                                    return;
+
+
+                                    if (!Array.isArray(data) || data.length === 0) {
+
+                                        respondentDropdown.empty();
+
+                                        respondentDropdown.append(
+                                            $("<option></option>")
+                                                .val("")
+                                                .text("No Advocate Found")
+                                        );
+
+                                        return;
+                                    }
+
+
+                                    // Populate Advocate Dropdown
+
+                                    $.each(data, function (index, advocate) {
+
+                                        var advocateId = getResponseValue(
+                                            advocate,
+                                            "mastRcsatAdvocateId",
+                                            "MastRcsatAdvocateId"
+                                        );
+
+                                        var advocateName = getResponseValue(
+                                            advocate,
+                                            "advEngHi",
+                                            "AdvEngHi"
+                                        );
+
+
+                                        if (advocateId === undefined || advocateId === null) {
+                                            return;
+                                        }
+
+
+                                        respondentDropdown.append(
+                                            $("<option></option>")
+                                                .val(String(advocateId))
+                                                .text(String(advocateName ?? ""))
+                                        );
+
+                                    });
+
+
+                                    // Select previously saved Advocate in Edit Mode
+
+                                    var idToSelect = String(selectedId ?? "").trim();
+
+                                    if (idToSelect !== "") {
+
+                                        respondentDropdown.val(idToSelect);
+
+                                        if (respondentDropdown.val() === null) {
+                                            console.warn(
+                                                "Saved Respondent Advocate ID not found:",
+                                                idToSelect
+                                            );
+                                        }
+                                    }
+
+                                },
+
+                                error: function (xhr, status, error) {
+
+                                    console.error("AJAX Error:", status, error);
+                                    console.error("Response:", xhr.responseText);
+
+                                    alert("Unable to load Respondent Advocates.");
                                 }
 
-                                $.each(data, function(index, advocate) {
+                            });
 
-                                    console.log("Advocate:", advocate);
-
-                                    var advocateId = getResponseValue(
-                                        advocate,
-                                        "mastRcsatAdvocateId",
-                                        "mastRcsatAdvocateId"
-                                    );
-
-                                    var advocateName = getResponseValue(
-                                        advocate,
-                                        "advEngHi",
-                                        "advEngHi"
-                                    );
-
-                                    respondentDropdown.append(
-                                        $("<option></option>")
-                                            .val(advocateId)
-                                            .text(advocateName)
-                                    );
-                                });
-                            },
-
-                            error: function(xhr, status, error) {
-
-                                console.log("AJAX Error");
-                                console.log("Status:", status);
-                                console.log("Error:", error);
-                                console.log("Response:", xhr.responseText);
-
-                                alert("Unable to load Respondent Advocates.");
-                            }
-                        });
-                    });
-
-                    function getResponseValue(response, camelCaseName, pascalCaseName) {
-                        return response[camelCaseName] !== undefined
-                            ? response[camelCaseName]
-                            : response[pascalCaseName];
-                    }
-
-                    function isSuccess(response) {
-                        return getResponseValue(response, "success", "Success") === true;
-                    }
-
-                    function getMessage(response) {
-                        return getResponseValue(response, "message", "Message") || "Unable to process request.";
-                    }
-
-                    $("#btnStep1").click(function() {
-                                if (validateStep1()) showStep(2);
-                    });
-
-                    $("#btnStep2").click(function() {
-                                if (validateStep2()) showStep(3);
-                    });
-
-                    $("#btnStep3").click(function() {
-                                if (validateStep3()) showStep(4);
-                    });
-
-                    $("#btnFinish").click(function() {
-                        if (!validateStep1() || !validateStep2() || !validateStep3()) {
-                            return;
                         }
 
-                        $.ajax({
-                            url: "/CaseRegistration/SaveFullCaseRegistration",
-                            type: "POST",
-                            data: $("#frmCaseRegistration").serialize(),
-                            success: function(res) {
-                                if (isSuccess(res)) {
-                                    alert(getMessage(res));
-                                    window.location.href = "/CaseRegistration/Index";
-                                } else {
-                                    alert(getMessage(res));
+
+                        // Department Change Event
+
+                        $("#DepartmentId").on("change", function () {
+
+                            var departmentId = String($(this).val() ?? "");
+
+                            // New department means no previously selected advocate
+
+                            loadRespondentAdvocates(departmentId, null);
+
+                        });
+
+
+                        // Edit Mode: Load saved department and advocate automatically
+
+                        var selectedDepartmentId = String($("#DepartmentId").val() ?? "");
+
+                        if (selectedDepartmentId !== "") {
+
+                            loadRespondentAdvocates(
+                                selectedDepartmentId,
+                                savedRespondentAdvocateId
+                            );
+                        }
+
+
+                        // ============================================
+                        // 7. STEP BUTTON EVENTS
+                        // ============================================
+
+                        $("#btnStep1").on("click", function (e) {
+
+                            e.preventDefault();
+
+                            if (validateStep1()) {
+                                showStep(2);
+                            }
+
+                        });
+
+
+                        $("#btnStep2").on("click", function (e) {
+
+                            e.preventDefault();
+
+                            if (validateStep2()) {
+                                showStep(3);
+                            }
+
+                        });
+
+
+                        $("#btnStep3").on("click", function (e) {
+
+                            e.preventDefault();
+
+                            if (validateStep3()) {
+                                showStep(4);
+                            }
+
+                        });
+
+
+                        // ============================================
+                        // 8. FINISH REGISTRATION - AJAX POST
+                        // ============================================
+
+                        $("#btnFinish").on("click", function (e) {
+
+                            e.preventDefault();
+
+
+                            if (
+                                !validateStep1() ||
+                                !validateStep2() ||
+                                !validateStep3()
+                            ) {
+                                return;
+                            }
+
+
+                            var form = $("#frmCaseRegistration");
+
+                            if (!form.length) {
+                                alert("Registration form not found.");
+                                return;
+                            }
+
+
+                            $.ajax({
+
+                                url: '@Url.Action("SaveFullCaseRegistration", "CaseRegistration")',
+
+                                type: "POST",
+
+                                data: form.serialize(),
+
+                                success: function (response) {
+
+                                    if (isSuccess(response)) {
+
+                                        alert(getMessage(response));
+
+                                        window.location.href =
+                                            '@Url.Action("CaseRegistrationList", "CaseRegistration")';
+
+                                    } else {
+
+                                        alert(getMessage(response));
+
+                                    }
+
+                                },
+
+                                error: function (xhr, status, error) {
+
+                                    console.error("Save Error:", status, error);
+                                    console.error(xhr.responseText);
+
+                                    alert("Server Error. Unable to save registration.");
+
                                 }
-                            },
-                            error: function() {
-                                alert("Server Error");
-                            }
+
+                            });
+
                         });
+
+
+                        // ============================================
+                        // 9. BACK BUTTON EVENTS
+                        // ============================================
+
+                        $("#btnBack1").on("click", function (e) {
+                            e.preventDefault();
+                            showStep(1);
+                        });
+
+
+                        $("#btnBack2").on("click", function (e) {
+                            e.preventDefault();
+                            showStep(2);
+                        });
+
+
+                        $("#btnBack3").on("click", function (e) {
+                            e.preventDefault();
+                            showStep(3);
+                        });
+
+
+                        // ============================================
+                        // 10. PRIVATE PARTY - BUILD NEW ROW
+                        // ============================================
+
+                        function buildPrivatePartyRow(index) {
+
+                            var rowNumber = index + 1;
+
+                            // Clone existing advocate dropdown options
+
+                            var firstDropdown = $("#privatePartyRows select:first");
+
+                            var advocateOptions = firstDropdown.length
+                                ? firstDropdown.html()
+                                : '<option value="">Select Advocate</option>';
+
+
+                            advocateOptions = advocateOptions ||
+                                '<option value="">Select Advocate</option>';
+
+
+                            return '<tr>'
+
+                                + '<td>'
+                                + '<input type="checkbox" class="row-check private-party-select" />'
+                                + '</td>'
+
+                                + '<td class="serial-cell">'
+                                + rowNumber
+                                + '</td>'
+
+                                + '<td>'
+                                + '<input name="PrivateParties[' + index + '].PartyName" class="form-control" />'
+                                + '</td>'
+
+                                + '<td>'
+                                + '<input name="PrivateParties[' + index + '].Designation" class="form-control" />'
+                                + '</td>'
+
+                                + '<td>'
+                                + '<select name="PrivateParties[' + index + '].AdvocateId" class="form-select">'
+                                + advocateOptions
+                                + '</select>'
+                                + '</td>'
+
+                                + '</tr>';
+
+                        }
+
+
+                        // ============================================
+                        // 11. PRIVATE PARTY - REFRESH ROW INDEX
+                        // ============================================
+
+                        function refreshPrivatePartyRows() {
+
+                            $("#privatePartyRows tr").each(function (index) {
+
+                                var row = $(this);
+
+                                row.find(".serial-cell").text(index + 1);
+
+
+                                row.find("input[name$='.PartyName']")
+                                    .attr("name", "PrivateParties[" + index + "].PartyName");
+
+
+                                row.find("input[name$='.Designation']")
+                                    .attr("name", "PrivateParties[" + index + "].Designation");
+
+
+                                row.find("select[name$='.AdvocateId']")
+                                    .attr("name", "PrivateParties[" + index + "].AdvocateId");
+
+                            });
+
+                        }
+
+
+                        // ============================================
+                        // 12. ADD PRIVATE PARTY
+                        // ============================================
+
+                        $("#btnAddPrivateParty").on("click", function (e) {
+
+                            e.preventDefault();
+
+                            var index = $("#privatePartyRows tr").length;
+
+                            $("#privatePartyRows").append(
+                                buildPrivatePartyRow(index)
+                            );
+
+                        });
+
+
+                        // ============================================
+                        // 13. SELECT ALL PRIVATE PARTIES
+                        // ============================================
+
+                        $("#chkAllPrivateParties").on("change", function () {
+
+                            var checked = $(this).is(":checked");
+
+                            $(".private-party-select").prop("checked", checked);
+
+                        });
+
+
+                        // ============================================
+                        // 14. DELETE PRIVATE PARTY
+                        // ============================================
+
+                        $("#btnDeletePrivateParty").on("click", function (e) {
+
+                            e.preventDefault();
+
+                            var selectedRows = $(
+                                "#privatePartyRows .private-party-select:checked"
+                            ).closest("tr");
+
+
+                            if (selectedRows.length === 0) {
+                                return;
+                            }
+
+
+                            var allRows = $("#privatePartyRows tr");
+                            var totalRows = allRows.length;
+
+
+                            // At least one row should remain
+
+                            if (selectedRows.length >= totalRows) {
+
+                                // Keep first row and clear its values
+
+                                selectedRows.not(":first").remove();
+
+                                var firstRow = $("#privatePartyRows tr:first");
+
+                                firstRow.find("input:not([type='checkbox']), select")
+                                    .val("");
+
+                                firstRow.find(".private-party-select")
+                                    .prop("checked", false);
+
+                            } else {
+
+                                selectedRows.remove();
+
+                            }
+
+
+                            $("#chkAllPrivateParties").prop("checked", false);
+
+
+                            // Refresh indexes
+
+                            refreshPrivatePartyRows();
+
+                        });
+
+
                     });
 
-                    $("#btnBack1").click(function() { showStep(1); });
-                    $("#btnBack2").click(function() { showStep(2); });
-                    $("#btnBack3").click(function() { showStep(3); });
-                });
-
-                //Private Party
-
-                    function buildPrivatePartyRow(index) {
-                        var rowNumber = index + 1;
-                        var advocateOptions = $("#privatePartyRows select:first").html() || '<option value="">Select Advocate</option>';
-
-                        return '<tr>'
-                            + '<td><input type="checkbox" class="row-check private-party-select" /></td>'
-                            + '<td class="serial-cell">' + rowNumber + '</td>'
-                            + '<td><input name="PrivateParties[' + index + '].PartyName" class="form-control" /></td>'
-                                + '<td><input name="PrivateParties[' + index + '].Designation" class="form-control" /></td>'
-                            + '<td><select name="PrivateParties[' + index + '].AdvocateId" class="form-select">' + advocateOptions + '</select></td>'
-                            + '</tr>';
-                    }
-
-                    function refreshPrivatePartyRows() {
-                        $("#privatePartyRows tr").each(function (index) {
-                            $(this).find(".serial-cell").text(index + 1);
-                                $(this).find("input[name$='.PartyName']").attr("name", "PrivateParties[" + index + "].PartyName");
-                            $(this).find("input[name$='.Designation']").attr("name", "PrivateParties[" + index + "].Designation");
-                            $(this).find("select[name$='.AdvocateId']").attr("name", "PrivateParties[" + index + "].AdvocateId");
-                        });
-                        }
-
-                    $("#btnAddPrivateParty").click(function () {
-                        $("#privatePartyRows").append(buildPrivatePartyRow($("#privatePartyRows tr").length));
-                        });
-
-                    $("#chkAllPrivateParties").change(function () {
-                        $(".private-party-select").prop("checked", $(this).prop("checked"));
-                        });
-
-                    $("#btnDeletePrivateParty").click(function () {
-                        var selectedRows = $("#privatePartyRows .private-party-select:checked").closest("tr");
-
-                        if (selectedRows.length === 0) {
-                            return;
-                            }
-
-                        if ($("#privatePartyRows tr").length === selectedRows.length) {
-                            selectedRows.not(":first").remove();
-                            selectedRows.first().find("input, select").val("");
-                            selectedRows.first().find(".private-party-select").prop("checked", false);
-                        }
-                        else {
-                            selectedRows.remove();
-                        }
-
-                        $("#chkAllPrivateParties").prop("checked", false);
-                        refreshPrivatePartyRows();
-                    });
-
-
-            </script>
-
-        }
+                </script>
+            }

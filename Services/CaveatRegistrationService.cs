@@ -49,14 +49,14 @@ namespace GCMS.Services
             }).ToList();
         }
 
-        //public async Task<List<CaveatLookupItem>> GetDesignationsAsync()
-        //{
-        //    var list = await _designationService.GetDesignationDDL(1, 1000);
-        //    return list.Select(d => new CaveatLookupItem
-        //    {
-        //        Id = d.CmRcsatDesignTmpId,             // model ki ID property
-        //        Name = d.DesgEngHi              // model ki name property
-        //    }).ToList();
-        //}
+        public async Task<List<CaveatLookupItem>> GetDesignationsAsync()
+        {
+            var list = await _designationService.GetDesignationDDL(1, 1000);
+            return list.Select(d => new CaveatLookupItem
+            {
+                Id = d.CmRcsatDesignTmpId,             // model ki ID property
+                Name = d.DesgEngHi              // model ki name property
+            }).ToList();
+        }
     }
 }

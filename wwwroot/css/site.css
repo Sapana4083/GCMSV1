@@ -9,6 +9,16 @@
     box-sizing: border-box;
 }
 
+input[readonly],
+textarea[readonly],
+select[readonly] {
+    background-color: #e9ecef !important;
+    color: #495057 !important;
+    cursor: not-allowed;
+    border: 1px solid #ced4da;
+    opacity: 1;
+}
+
 .dataTables_filter {
     margin-bottom: 16px;
 }

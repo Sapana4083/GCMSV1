@@ -4,8 +4,10 @@ namespace GCMS.Repository.Interfaces
 {
     public interface ICauseListProcessRepository
     {
-        Task GenerateCauseListAsync(CauseListGenerateViewModel model);
+        // ACTION 1 — process list
+        Task<List<CauseListProcessRow>> GetGeneratedListAsync(DateTime hearingDate, string courtCode);
 
-        Task<List<CauseListGeneratedRow>> GetGeneratedListAsync(DateTime hearingDate, string courtCode);
+        // ACTION 2 — generate
+        Task GenerateCauseListAsync(CauseListGenerateViewModel model);
     }
 }

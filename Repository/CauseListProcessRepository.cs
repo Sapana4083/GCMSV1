@@ -9,6 +9,7 @@ namespace GCMS.Repository
 {
     public class CauseListProcessRepository : ICauseListProcessRepository
     {
+        private const string Proc = "sp_tribunal_causelist_process";
         private readonly ApplicationDbContext _context;
 
         public CauseListProcessRepository(ApplicationDbContext context)
@@ -17,106 +18,107 @@ namespace GCMS.Repository
         }
 
         // ───────────────────────────────────────────────
-        // GENERATE — sp_tribunal_causelist_process call karta hai
-        // (koi OUT cursor nahi, sirf INSERT/UPDATE process)
-        //for submit button
+        // ACTION 1 — GET PROCESS LIST (hearing date + court code)
+        // ───────────────────────────────────────────────
+        public async Task<List<CauseListProcessRow>> GetGeneratedListAsync(DateTime hearingDate, string courtCode)
+        {
+            var list = new List<CauseListProcessRow>();
+
+            var conn = (OracleConnection)_context.Database.GetDbConnection();
+            if (conn.State != ConnectionState.Open)
+                await conn.OpenAsync();
+
+            using var cmd = BuildCmd(conn, 1, null, hearingDate, null, null, courtCode);
+
+            try
+            {
+                using var reader = await cmd.ExecuteReaderAsync();
+
+                while (await reader.ReadAsync())
+                {
+                    list.Add(new CauseListProcessRow
+                    {
+                        CaseNo = reader["CASE_NO"]?.ToString(),
+                        AppellantName = reader["APPELLANT_NAME"]?.ToString(),
+                        AppellantAdvocate = reader["APPELLANT_ADVOCATE"]?.ToString(),
+                        Subject = reader["SUBJECT"]?.ToString(),
+                        CaseType = reader["CASETYPE"]?.ToString(),
+                        PrivateParty = reader["APNAME"]?.ToString(),
+                        HearingDate = reader["HEARING_DATE"] == DBNull.Value ? null : Convert.ToDateTime(reader["HEARING_DATE"]),
+                        CauseListDate = reader["CAUSELISTDATE"]?.ToString(),
+                        Purpose = reader["PURPOSEENGHI"]?.ToString()
+                    });
+                }
+            }
+            catch (OracleException ex)
+            {
+                throw new InvalidOperationException($"Unable to load cause list: {ex.Message}", ex);
+            }
+
+            return list;
+        }
+
+        // ───────────────────────────────────────────────
+        // ACTION 2 — GENERATE (SP COMMIT nahi karta, isliye transaction)
         // ───────────────────────────────────────────────
         public async Task GenerateCauseListAsync(CauseListGenerateViewModel model)
         {
             var conn = (OracleConnection)_context.Database.GetDbConnection();
-
             if (conn.State != ConnectionState.Open)
                 await conn.OpenAsync();
 
-            using var cmd = new OracleCommand("sp_tribunal_causelist_process", conn)
+            using var tx = conn.BeginTransaction();
+
+            try
+            {
+                using var cmd = BuildCmd(conn, 2, model.DocId, model.HearingDate,
+                                         model.CauseListType, model.DocDate, model.CourtCode);
+                cmd.Transaction = tx;
+
+                await cmd.ExecuteNonQueryAsync();
+                tx.Commit();
+            }
+            catch (OracleException ex)
+            {
+                tx.Rollback();
+                throw new InvalidOperationException($"Cause list generation failed: {ex.Message}", ex);
+            }
+            catch
+            {
+                tx.Rollback();
+                throw;
+            }
+        }
+
+        // ───────────────────────────────────────────────
+        // SP parameters (sab bhejna zaroori, DEFAULT nahi hai)
+        // ───────────────────────────────────────────────
+        private static OracleCommand BuildCmd(
+            OracleConnection conn, int action, string? docId, DateTime? hearingDate,
+            string? causeListType, DateTime? docDate, string? courtCode)
+        {
+            var cmd = new OracleCommand(Proc, conn)
             {
                 CommandType = CommandType.StoredProcedure,
                 BindByName = true
             };
 
-            cmd.Parameters.Add("p1", OracleDbType.Varchar2).Value =
-                model.DocId ?? (object)DBNull.Value;
+            // "Auto" text hai, SP ise CASEDOCID me daalta hai, isliye NULL bhejo
+            var p1 = string.IsNullOrWhiteSpace(docId) || docId.Equals("Auto", StringComparison.OrdinalIgnoreCase)
+                ? (object)DBNull.Value
+                : docId.Trim();
 
-            cmd.Parameters.Add("hdate", OracleDbType.Date).Value =
-                model.HearingDate ?? (object)DBNull.Value;
-
+            cmd.Parameters.Add("p_action", OracleDbType.Int32).Value = action;
+            cmd.Parameters.Add("p1", OracleDbType.Varchar2).Value = p1;
+            cmd.Parameters.Add("hdate", OracleDbType.Date).Value = hearingDate?.Date ?? (object)DBNull.Value;
             cmd.Parameters.Add("l_type", OracleDbType.Varchar2).Value =
-                model.CauseListType ?? (object)DBNull.Value;
-
-            cmd.Parameters.Add("dcdt", OracleDbType.Date).Value =
-                model.DocDate ?? (object)DBNull.Value;
-
+                string.IsNullOrWhiteSpace(causeListType) ? DBNull.Value : causeListType.Trim();
+            cmd.Parameters.Add("dcdt", OracleDbType.Date).Value = docDate?.Date ?? (object)DBNull.Value;
             cmd.Parameters.Add("ccode", OracleDbType.Varchar2).Value =
-                model.CourtCode ?? (object)DBNull.Value;
+                string.IsNullOrWhiteSpace(courtCode) ? DBNull.Value : courtCode.Trim();
+            cmd.Parameters.Add("P_OUTPUT", OracleDbType.RefCursor).Direction = ParameterDirection.Output;
 
-            try
-            {
-                await cmd.ExecuteNonQueryAsync();
-            }
-            catch (OracleException ex)
-            {
-                throw new InvalidOperationException(
-                    $"Cause list generation failed: {ex.Message}", ex);
-            }
-        }
-
-        // ───────────────────────────────────────────────
-        // GET GENERATED LIST — generate ke baad result dikhane ke liye
-        //For Edit
-        // ───────────────────────────────────────────────
-        public async Task<List<CauseListGeneratedRow>> GetGeneratedListAsync(DateTime hearingDate, string courtCode)
-        {
-            var list = new List<CauseListGeneratedRow>();
-
-            var conn = (OracleConnection)_context.Database.GetDbConnection();
-
-            if (conn.State != ConnectionState.Open)
-                await conn.OpenAsync();
-
-            using var cmd = new OracleCommand(@"
-                SELECT
-                    CASE_NO,
-                    CASE_PURPOSE,
-                    PRIORITY,
-                    BENCH_TYPE,
-                    BENCH_NUMBER,
-                    APPELLANT_NAME,
-                    RESPONDENT_NAME,
-                    APPELLANT_ADVOCATE,
-                    RESPONDENT_ADVOCATE,
-                    CASE_TYPE,
-                    DISTRICT,
-                    INSTITUTION_DATE
-                FROM CL_FILE_TEMP_NEW_TRIBUNAL
-                WHERE HEARING_DATE = :hdate
-                  AND COURT_CODE = :ccode
-                ORDER BY PRIORITY, CASE_NO", conn);
-
-            cmd.Parameters.Add(new OracleParameter("hdate", OracleDbType.Date) { Value = hearingDate });
-            cmd.Parameters.Add(new OracleParameter("ccode", OracleDbType.Varchar2) { Value = courtCode });
-
-            using var reader = await cmd.ExecuteReaderAsync();
-
-            while (await reader.ReadAsync())
-            {
-                list.Add(new CauseListGeneratedRow
-                {
-                    CaseNo = reader["CASE_NO"]?.ToString(),
-                    CasePurpose = reader["CASE_PURPOSE"]?.ToString(),
-                    Priority = reader["PRIORITY"] == DBNull.Value ? null : Convert.ToInt32(reader["PRIORITY"]),
-                    BenchType = reader["BENCH_TYPE"]?.ToString(),
-                    BenchNumber = reader["BENCH_NUMBER"]?.ToString(),
-                    AppellantName = reader["APPELLANT_NAME"]?.ToString(),
-                    RespondentName = reader["RESPONDENT_NAME"]?.ToString(),
-                    AppellantAdvocate = reader["APPELLANT_ADVOCATE"]?.ToString(),
-                    RespondentAdvocate = reader["RESPONDENT_ADVOCATE"]?.ToString(),
-                    CaseType = reader["CASE_TYPE"]?.ToString(),
-                    District = reader["DISTRICT"]?.ToString(),
-                    InstitutionDate = reader["INSTITUTION_DATE"] == DBNull.Value ? null : Convert.ToDateTime(reader["INSTITUTION_DATE"])
-                });
-            }
-
-            return list;
+            return cmd;
         }
     }
 }

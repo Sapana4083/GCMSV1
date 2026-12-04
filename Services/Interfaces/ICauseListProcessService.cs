@@ -6,6 +6,6 @@ namespace GCMS.Services.Interfaces
     {
         Task GenerateCauseListAsync(CauseListGenerateViewModel model);
 
-        Task<List<CauseListGeneratedRow>> GetGeneratedListAsync(DateTime hearingDate, string courtCode);
+        Task<List<CauseListProcessRow>> GetGeneratedListAsync(DateTime hearingDate, string courtCode);
     }
 }

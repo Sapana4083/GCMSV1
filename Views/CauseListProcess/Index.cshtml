@@ -4,7 +4,6 @@
     ViewData["Title"] = "Generate Cause List";
 }
 
-<!-- ========== PAGE CONTAINER ========== -->
 <div class="container-fluid bg-light rounded-4 m-auto shadow py-4 px-3 mt-3">
 
     <!-- Header -->
@@ -23,7 +22,7 @@
 
     </div>
 
-    <!-- ========== FORM ========== -->
+    <!-- Form -->
     <form method="post" id="generateForm">
 
         @Html.AntiForgeryToken()
@@ -31,8 +30,14 @@
         <div class="row">
 
             <div class="col-md-3 mb-3">
-                <label asp-for="DocId" class="form-label">Doc ID</label>
-                <input asp-for="DocId" class="form-control" />
+                <label asp-for="DocId" class="form-label">Process ID</label>
+                <input asp-for="DocId" class="form-control" value="Auto" readonly />
+            </div>
+
+            <div class="col-md-3 mb-3">
+                <label asp-for="DocDate" class="form-label">Date</label>
+                <input asp-for="DocDate" type="date" class="form-control" readonly />
+                <span class="text-danger" id="errDocDate"></span>
             </div>
 
             <div class="col-md-3 mb-3">
@@ -45,21 +50,23 @@
                 <label asp-for="CauseListType" class="form-label">Cause List Type<span class="text-danger">*</span></label>
                 <select asp-for="CauseListType" class="form-select">
                     <option value="">Select</option>
-                    <option value="R">R</option>
-                    <option value="F">F</option>
+                    <option value="R">Regular</option>
+                    <option value="A">Additional</option>
                 </select>
                 <span class="text-danger" id="errCauseListType"></span>
             </div>
 
-            <div class="col-md-3 mb-3">
-                <label asp-for="DocDate" class="form-label">Doc Date<span class="text-danger">*</span></label>
-                <input asp-for="DocDate" type="date" class="form-control" />
-                <span class="text-danger" id="errDocDate"></span>
+            <div class="col-md-6 mb-3">
+                <label class="form-label">Total Cause List Case Count</label>
+                <input type="text" id="TotalCount" class="form-control fw-bold text-end" value="0" readonly />
             </div>
 
         </div>
 
         <div class="d-flex justify-content-end gap-2 border-top pt-3">
+            <button type="button" class="btn btn-success" id="btnNew">
+                <i class="bi bi-plus-circle"></i> New
+            </button>
             <button type="button" class="btn btn-primary" id="btnGenerate">
                 <i class="bi bi-gear"></i> Generate
             </button>
@@ -69,7 +76,7 @@
 
     <hr class="my-4" />
 
-    <!-- ========== GENERATED LIST ========== -->
+    <!-- Generated list -->
     <div class="table-responsive">
         <table id="tblCauseListResult" class="table table-bordered table-striped">
 
@@ -77,15 +84,13 @@
                 <tr>
                     <td width="50">S. No.</td>
                     <th>Case No</th>
-                    <th>Case Purpose</th>
-                    <th>Priority</th>
-                    <th>Bench No</th>
                     <th>Appellant Name</th>
-                    <th>Respondent Name</th>
                     <th>Appellant Advocate</th>
-                    <th>Respondent Advocate</th>
+                    <th>Subject</th>
                     <th>Case Type</th>
-                    <th>District</th>
+                    <th>Private Party</th>
+                    <th>Case Purpose</th>
+                    <th>Hearing Date</th>
                 </tr>
             </thead>
 
@@ -96,14 +101,36 @@
 
 </div>
 
-
-<!-- ========== SCRIPTS ========== -->
 @section Scripts {
     <script>
 
-        var causeListTable;
+        $(document).ready(function () {
 
-        $(document).ready(function() {
+            var causeListTable;
+            var loadTimer = null;
+            var requestSeq = 0;
+
+            var COLUMN_TITLES = [
+                'S. No.', 'Case No', 'Appellant Name', 'Appellant Advocate', 'Subject',
+                'Case Type', 'Private Party', 'Case Purpose', 'Hearing Date'
+            ];
+
+            function esc(value) {
+                return String(value == null ? '' : value)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            }
+
+            function todayLocal() {
+                var d = new Date();
+                return d.getFullYear() + '-'
+                    + String(d.getMonth() + 1).padStart(2, '0') + '-'
+                    + String(d.getDate()).padStart(2, '0');
+            }
+
+            function clearErrors() {
+                $("#errHearingDate, #errCauseListType, #errDocDate").text('');
+            }
 
             causeListTable = $('#tblCauseListResult').DataTable({
                 dom: 'lBfrtip',
@@ -115,6 +142,7 @@
                 searching: true,
                 ordering: true,
                 info: true,
+                language: { emptyTable: "No cause list found for the selected hearing date." },
                 buttons: [
                     { extend: 'print', title: 'Generated Cause List' },
                     { extend: 'excelHtml5', title: 'Generated Cause List' }
@@ -122,105 +150,157 @@
             });
 
             $('.dt-buttons').hide();
-        });
 
-        $("#btnPrint").click(function() {
-            window.print();
-        });
+            // ── Load list (SP Action 1: hearing date + court code) ──
+            function loadGeneratedList() {
 
-        $("#btnExcel").click(function() {
-            let table = document.getElementById("tblCauseListResult");
-            let html = table.outerHTML;
-            let url = 'data:application/vnd.ms-excel,' + encodeURIComponent(html);
-            let a = document.createElement('a');
-            a.href = url;
-            a.download = 'GeneratedCauseList.xls';
-            a.click();
-        });
+                var hearingDate = $("#HearingDate").val();
 
-        // ── Generate ────────────────────────────────────
-        $("#btnGenerate").click(function() {
+                if (!hearingDate) {
+                    causeListTable.clear().draw();
+                    $("#TotalCount").val(0);
+                    return;
+                }
 
-            var token = $('input[name="__RequestVerificationToken"]').val();
-            let isValid = true;
+                var mySeq = ++requestSeq;
 
-            $("#errHearingDate").text('');
-            $("#errCauseListType").text('');
-            $("#errDocDate").text('');
+                $.ajax({
+                    url: '/CauseListProcess/GetGeneratedList',
+                    type: 'GET',
+                    data: { hearingDate: hearingDate },
 
-            var hearingDate = $("#HearingDate").val();
-            var causeListType = $("#CauseListType").val();
-            var docDate = $("#DocDate").val();
+                    success: function (r) {
 
-            if (!hearingDate) {
-                $("#errHearingDate").text("Hearing Date is required");
-                isValid = false;
-            }
+                        if (mySeq !== requestSeq) return;   // purani request ignore
 
-            if (!causeListType) {
-                $("#errCauseListType").text("Cause List Type is required");
-                isValid = false;
-            }
+                        causeListTable.clear();
 
-            if (!docDate) {
-                $("#errDocDate").text("Doc Date is required");
-                isValid = false;
-            }
+                        if (!r || !r.success) {
+                            causeListTable.draw();
+                            $("#TotalCount").val(0);
+                            alert((r && r.message) || "Unable to load cause list.");
+                            return;
+                        }
 
-            if (!isValid) return;
+                        var rows = (r.data || []).map(function (row, i) {
+                            return [
+                                i + 1,
+                                esc(row.caseNo),
+                                esc(row.appellantName),
+                                esc(row.appellantAdvocate),
+                                esc(row.subject),
+                                esc(row.caseType),
+                                esc(row.privateParty),
+                                esc(row.purpose),
+                                esc(row.causeListDate)
+                            ];
+                        });
 
-            $.ajax({
-                url: '/CauseListProcess/Generate',
-                type: 'POST',
-                headers: { RequestVerificationToken: token },
-                data: {
-                    DocId: $("#DocId").val(),
-                    HearingDate: hearingDate,
-                    CauseListType: causeListType,
-                    DocDate: docDate
-                },
-                success: function(r) {
-                    if (r.success) {
-                        alert(r.message);
-                        loadGeneratedList(hearingDate);
-                    } else {
-                        alert(r.message);
+                        causeListTable.rows.add(rows).draw();
+                        $("#TotalCount").val(r.total != null ? r.total : rows.length);
+                    },
+
+                    error: function () {
+                        if (mySeq !== requestSeq) return;
+                        $("#TotalCount").val(0);
+                        alert("Unable to load cause list.");
                     }
-                },
-                error: function() {
-                    alert("Generation Failed");
-                }
+                });
+            }
+
+            // Hearing Date badalte hi list fetch
+            $("#HearingDate").on("change", function () {
+                clearTimeout(loadTimer);
+                loadTimer = setTimeout(loadGeneratedList, 300);
             });
+
+            // ── Generate (SP Action 2) ──────────────────────────
+            $("#btnGenerate").on("click", function () {
+
+                var token = $('input[name="__RequestVerificationToken"]').val();
+                var isValid = true;
+
+                clearErrors();
+
+                var hearingDate = $("#HearingDate").val();
+                var causeListType = $("#CauseListType").val();
+                var docDate = $("#DocDate").val();
+
+                if (!hearingDate) { $("#errHearingDate").text("Hearing Date is required"); isValid = false; }
+                if (!causeListType) { $("#errCauseListType").text("Cause List Type is required"); isValid = false; }
+                if (!docDate) { $("#errDocDate").text("Doc Date is required"); isValid = false; }
+
+                if (!isValid) return;
+
+                if (!confirm("Are you sure you want to generate the cause list?")) return;
+
+                $("#btnGenerate").prop("disabled", true);
+
+                $.ajax({
+                    url: '/CauseListProcess/Generate',
+                    type: 'POST',
+                    headers: { RequestVerificationToken: token },
+                    data: {
+                        DocId: $("#DocId").val(),
+                        HearingDate: hearingDate,
+                        CauseListType: causeListType,
+                        DocDate: docDate
+                    },
+                    success: function (r) {
+                        alert(r.message);
+                        if (r.success) loadGeneratedList();
+                    },
+                    error: function () {
+                        alert("Generation Failed");
+                    },
+                    complete: function () {
+                        $("#btnGenerate").prop("disabled", false);
+                    }
+                });
+            });
+
+            // ── New ─────────────────────────────────────────────
+            $("#btnNew").on("click", function () {
+                $("#HearingDate").val(todayLocal());
+                $("#CauseListType").val("R");
+                clearErrors();
+                loadGeneratedList();
+            });
+
+            // ── Print ───────────────────────────────────────────
+            $("#btnPrint").on("click", function () {
+                window.print();
+            });
+
+            // ── Excel (saari rows) ──────────────────────────────
+            $("#btnExcel").on("click", function () {
+
+                var data = causeListTable.rows({ search: 'applied' }).data().toArray();
+
+                if (data.length === 0) {
+                    alert("No data to export.");
+                    return;
+                }
+
+                var html = '<table border="1"><thead><tr>'
+                    + COLUMN_TITLES.map(function (t) { return '<th>' + esc(t) + '</th>'; }).join('')
+                    + '</tr></thead><tbody>'
+                    + data.map(function (row) {
+                        return '<tr>' + row.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
+                    }).join('')
+                    + '</tbody></table>';
+
+                var url = 'data:application/vnd.ms-excel;charset=utf-8,\uFEFF' + encodeURIComponent(html);
+                var a = document.createElement('a');
+                a.href = url;
+                a.download = 'GeneratedCauseList.xls';
+                a.click();
+            });
+
+            // ── Page khulte hi list fetch ───────────────────────
+            loadGeneratedList();
+
         });
-
-        function loadGeneratedList(hearingDate) {
-            $.ajax({
-                url: '/CauseListProcess/GetGeneratedList',
-                type: 'GET',
-                data: { hearingDate: hearingDate },
-                success: function(data) {
-                    causeListTable.clear();
-
-                    $.each(data, function(i, row) {
-                        causeListTable.row.add([
-                            i + 1,
-                            row.caseNo,
-                            row.casePurpose,
-                            row.priority,
-                            row.benchNumber,
-                            row.appellantName,
-                            row.respondentName,
-                            row.appellantAdvocate,
-                            row.respondentAdvocate,
-                            row.caseType,
-                            row.district
-                        ]);
-                    });
-
-                    causeListTable.draw();
-                }
-            });
-        }
 
     </script>
 }

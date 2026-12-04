@@ -16,12 +16,12 @@ namespace GCMS.Controllers
         [HttpGet]
         public IActionResult Index()
         {
-            var courtCode = HttpContext.Session.GetString("CourtCode") ?? "0";
-
             var model = new CauseListGenerateViewModel
             {
-                CourtCode = courtCode,
-                DocDate = DateTime.Today
+                CourtCode = HttpContext.Session.GetString("CourtCode") ?? "0",
+                DocDate = DateTime.Today,
+                HearingDate = DateTime.Today,
+                CauseListType = "R"
             };
 
             return View(model);
@@ -53,14 +53,30 @@ namespace GCMS.Controllers
             }
         }
 
+        
         [HttpGet]
         public async Task<JsonResult> GetGeneratedList(DateTime hearingDate)
         {
-            var courtCode = HttpContext.Session.GetString("CourtCode") ?? "0";
+            try
+            {
+                var courtCode = HttpContext.Session.GetString("CourtCode") ?? "0";
+                var data = await _service.GetGeneratedListAsync(hearingDate, courtCode);
 
-            var data = await _service.GetGeneratedListAsync(hearingDate, courtCode);
-
-            return Json(data);
+                return Json(new
+                {
+                    success = true,
+                    total = data.Count,
+                    data
+                });
+            }
+            catch (Exception ex)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = ex.Message
+                });
+            }
         }
     }
 }

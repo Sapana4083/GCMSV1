@@ -16,7 +16,7 @@ namespace GCMS.Services
         public Task GenerateCauseListAsync(CauseListGenerateViewModel model) =>
             _repository.GenerateCauseListAsync(model);
 
-        public Task<List<CauseListGeneratedRow>> GetGeneratedListAsync(DateTime hearingDate, string courtCode) =>
+        public Task<List<CauseListProcessRow>> GetGeneratedListAsync(DateTime hearingDate, string courtCode) =>
             _repository.GetGeneratedListAsync(hearingDate, courtCode);
     }
 }

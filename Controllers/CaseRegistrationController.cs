@@ -106,7 +106,7 @@ namespace GCMS.Controllers
             try
             {
                 var errors = ValidateFullCaseRegistration(model);
-
+                model.CourtCode = HttpContext.Session.GetString("CourtCode") ?? "0";
                 if (errors.Any())
                 {
                     return Json(new AjaxResponse

@@ -61,6 +61,12 @@ namespace GCMS.Repository
             cmd.Parameters.Add("p_desiofforder", OracleDbType.Int64).Value =
                 model.OrderIssuedById ?? (object)DBNull.Value;
 
+            // SP me naam P_Court_code (NUMBER) hai
+            cmd.Parameters.Add("P_Court_code", OracleDbType.Int64).Value =
+                long.TryParse(model.CourtCode?.ToString(), out var courtCodeNumber)
+                    ? courtCodeNumber
+                    : (object)DBNull.Value;
+
             cmd.Parameters.Add("p_casetype", OracleDbType.Int64).Value =
                 model.CaseTypeId ?? (object)DBNull.Value;
 

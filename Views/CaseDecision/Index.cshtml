@@ -119,12 +119,21 @@
     <h5 class="border-bottom border-3 pb-3 mb-3">Letter Content</h5>
 
     <div class="row">
-        <div class="col-md-12 mb-3">
+        <div class="col-md-12 mb-5 ">
             <label class="form-label">Decision Content</label>
-            <textarea id="DecisionContent" class="form-control" rows="8"></textarea>
-        </div>
+            @* <textarea id="DecisionContent" class="form-control" rows="8"></textarea> *@
 
-        <div class="col-md-6 mb-3">
+            <div id="editor">
+                <p>Hello World!</p>
+                <p>Some initial <strong>bold</strong> text</p>
+                <p><br /></p>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+
+        <div class="col-md-6 mt-5  mb-3">
             <label class="form-label">Decision Summary</label>
             <input type="text" id="DecisionSummary" class="form-control" maxlength="500" />
         </div>
@@ -318,5 +327,27 @@
         }
 
         applyPrefill();
+
+        const quill = new Quill('#editor', {
+            theme: 'snow',
+            modules: {
+                toolbar: [
+                    ['bold', 'italic', 'underline', 'strike'],
+                    [{ script: 'sub' }, { script: 'super' }],
+                    [{ list: 'ordered' }, { list: 'bullet' }],
+                    [{ indent: '-1' }, { indent: '+1' }],
+                    [{ align: [] }],
+                    [{ font: [] }, { size: ['small', false, 'large', 'huge'] }],
+                    [{ color: [] }, { background: [] }],
+                    ['link', 'image', 'video'],
+                    ['clean']
+                ],
+                history: {
+                    delay: 1000,
+                    maxStack: 100,
+                    userOnly: true
+                }
+            }
+        });
     </script>
 }

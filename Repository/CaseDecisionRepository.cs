@@ -18,35 +18,49 @@ namespace GCMS.Repository
             _connectionFactory = connectionFactory;
         }
 
-        // Direct SQL (SP me lookup nahi hai)
+        
+        // ACTION 5 — case registration details by ID
         public async Task<CaseDecisionInfo?> GetCaseInfoAsync(long caseRegId)
         {
             using var conn = (OracleConnection)_connectionFactory.CreateConnection();
             conn.Open();
 
-            using var cmd = (OracleCommand)conn.CreateCommand();
-            cmd.BindByName = true;
-            cmd.CommandText = @"
-        SELECT * FROM (
-            SELECT C.CASETYPE, C.MCASE_NOO, A.APPELLANT_NAME, P.PURPOSEENGHI
-            FROM TRN_RCSAT_CASEREG C
-            LEFT JOIN TRN_RCSAT_APPELLANT A ON A.TRN_RCSAT_CASEREGID = C.TRN_RCSAT_CASEREGID
-            LEFT JOIN MAST_RCSAT_CSPURPOSE P ON P.MAST_RCSAT_CSPURPOSEID = C.CASE_PURPOSE_NAME
-            WHERE C.TRN_RCSAT_CASEREGID = :id
-        ) WHERE ROWNUM = 1";
-            cmd.Parameters.Add(new OracleParameter("id", OracleDbType.Int64) { Value = caseRegId });
-
-            using var r = await cmd.ExecuteReaderAsync();
-            if (!await r.ReadAsync()) return null;
-
-            return new CaseDecisionInfo
+            using var cmd = new OracleCommand(Proc, conn)
             {
-                CaseRegId = caseRegId,
-                CaseTypeId = r["CASETYPE"] == DBNull.Value ? null : Convert.ToInt64(r["CASETYPE"].ToString()),
-                CaseNo = r["MCASE_NOO"]?.ToString()?.Trim(),
-                AppellantName = r["APPELLANT_NAME"]?.ToString(),
-                OriginalPurpose = r["PURPOSEENGHI"]?.ToString()
+                CommandType = CommandType.StoredProcedure,
+                BindByName = true
             };
+
+            cmd.Parameters.Add("P_ACTION", OracleDbType.Int32).Value = 5;
+
+            cmd.Parameters.Add(new OracleParameter("P_TRN_RCSAT_DECISIONID", OracleDbType.Int64)
+            { Direction = ParameterDirection.InputOutput, Value = DBNull.Value });
+
+            cmd.Parameters.Add(new OracleParameter("P_STATUS", OracleDbType.Varchar2, 4000)
+            { Direction = ParameterDirection.Output });
+
+            cmd.Parameters.Add("P_CURSOR", OracleDbType.RefCursor).Direction = ParameterDirection.Output;
+
+            cmd.Parameters.Add("P_CASE_REG_ID", OracleDbType.Int64).Value = caseRegId;
+
+            try
+            {
+                using var r = await cmd.ExecuteReaderAsync();
+                if (!await r.ReadAsync()) return null;
+
+                return new CaseDecisionInfo
+                {
+                    CaseRegId = caseRegId,
+                    CaseTypeId = r["CASETYPE"] == DBNull.Value ? null : Convert.ToInt64(r["CASETYPE"].ToString()),
+                    CaseNo = r["MCASE_NOO"]?.ToString()?.Trim(),
+                    AppellantName = r["APPELLANT_NAME"]?.ToString(),
+                    OriginalPurpose = r["PURPOSEENGHI"]?.ToString()
+                };
+            }
+            catch (OracleException ex)
+            {
+                throw new InvalidOperationException(ex.Message, ex);
+            }
         }
 
         // TABLE/COLUMN NAMES apne member master ke hisaab se badlo

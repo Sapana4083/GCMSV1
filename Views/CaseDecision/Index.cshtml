@@ -1,9 +1,11 @@
 ﻿@{
     ViewData["Title"] = "Case Decision";
-    var caseTypes = ViewBag.CaseTypeList as List<GCMS.Models.CaseTypeMaster>;
-    var purposes = ViewBag.PurposeList as List<GCMS.Models.CasePurposeMaster>;
-    var members = ViewBag.MemberList as List<GCMS.Models.MemberItem>;
+    var caseTypes = ViewBag.CaseTypeList as List<GCMS.Models.CaseTypeMaster> ?? new();
+    var purposes = ViewBag.PurposeList as List<GCMS.Models.CasePurposeMaster> ?? new();
+    var members = ViewBag.MemberList as List<GCMS.Models.MemberItem> ?? new();
 }
+
+
 
 <div class="container-fluid bg-light rounded-4 m-auto shadow py-4 px-3 mt-3">
 
@@ -21,12 +23,9 @@
             <label class="form-label">Case Type<span class="text-danger">*</span></label>
             <select id="CaseTypeId" class="form-select">
                 <option value="">Select an option</option>
-                @if (caseTypes != null)
+                @foreach (var c in caseTypes)
                 {
-                    foreach (var c in caseTypes)
-                    {
-                        <option value="@c.CaseTypeMastId">@(!string.IsNullOrWhiteSpace(c.CaseType) ? c.CaseType : c.CaseTypeEng)</option>
-                    }
+                    <option value="@c.CaseTypeMastId">@(!string.IsNullOrWhiteSpace(c.CaseType) ? c.CaseType : c.CaseTypeEng)</option>
                 }
             </select>
             <span class="text-danger" id="errCaseType"></span>
@@ -57,12 +56,9 @@
             <label class="form-label">Decision Purpose</label>
             <select id="DecisionPurposeId" class="form-select">
                 <option value="">Select an option</option>
-                @if (purposes != null)
+                @foreach (var p in purposes)
                 {
-                    foreach (var p in purposes)
-                    {
-                        <option value="@p.CasePurposeMastId">@(!string.IsNullOrWhiteSpace(p.CasePurposeEng) ? p.CasePurposeEng : p.CasePurposeName)</option>
-                    }
+                    <option value="@p.CasePurposeMastId">@(!string.IsNullOrWhiteSpace(p.CasePurposeEng) ? p.CasePurposeEng : p.CasePurposeName)</option>
                 }
             </select>
         </div>
@@ -119,21 +115,14 @@
     <h5 class="border-bottom border-3 pb-3 mb-3">Letter Content</h5>
 
     <div class="row">
-        <div class="col-md-12 mb-5 ">
+        <div class="col-md-12 mb-5">
             <label class="form-label">Decision Content</label>
-            @* <textarea id="DecisionContent" class="form-control" rows="8"></textarea> *@
-
-            <div id="editor">
-                <p>Hello World!</p>
-                <p>Some initial <strong>bold</strong> text</p>
-                <p><br /></p>
-            </div>
+            <div id="editor"></div>
         </div>
     </div>
 
     <div class="row">
-
-        <div class="col-md-6 mt-5  mb-3">
+        <div class="col-md-6 mt-5 mb-3">
             <label class="form-label">Decision Summary</label>
             <input type="text" id="DecisionSummary" class="form-control" maxlength="500" />
         </div>
@@ -146,208 +135,269 @@
 </div>
 
 @section Scripts {
+   
+
     <script>
-        const memberOpts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
-                                                    (members ?? new List<GCMS.Models.MemberItem>()).Select(m => new { value = m.Id, text = m.Name })));
+        // @@ts-nocheck
 
-        const el = id => document.getElementById(id);
-        const memberOptions = () => '<option value="">Select an option</option>' +
-            memberOpts.map(o => `<option value="${o.value}">${o.text}</option>`).join('');
+        $(function () {
 
-        const courtCode = '@ViewBag.CourtCode';
+            var memberOpts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                                            members.Select(m => new { value = m.Id, text = m.Name })));
 
-        // ---------- Case Type -> Case No ----------
-        el('CaseTypeId').addEventListener('change', async function () {
-            el('CaseNo').innerHTML = '<option value="">Select an option</option>';
-            el('OriginalPurpose').value = ''; el('AppellantName').value = ''; el('MCaseNo').value = '';
-            if (!this.value) return;
+            var prefill = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                                            ViewBag.Prefill as GCMS.Models.CaseDecisionInfo,
+                            new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase }));
 
-            el('caseNoLoader').style.display = 'block';
-            el('CaseNo').disabled = true;
-            try {
-                const res = await fetch(`/CaseDecision/GetCaseNos?caseTypeId=${this.value}`);
-                const rows = await res.json();
-                el('CaseNo').innerHTML = '<option value="">Select an option</option>' +
-                    rows.map(r => `<option value="${r.value}" data-regid="${r.caseRegId ?? ''}">${r.text}</option>`).join('');
-            } catch (e) {
-                console.error(e);
-                alert('Failed to load case numbers.');
-            } finally {
-                el('caseNoLoader').style.display = 'none';
-                el('CaseNo').disabled = false;
-            }
-        });
+            var emptyOpt = '<option value="">Select an option</option>';
 
-        // ---------- Case No -> details ----------
-        el('CaseNo').addEventListener('change', async function () {
-            el('OriginalPurpose').value = ''; el('AppellantName').value = '';
-            el('MCaseNo').value = this.value;
-            const regId = this.selectedOptions[0]?.dataset.regid;
-            if (!this.value || !regId) return;
-
-            const res = await fetch(`/CaseDecision/GetCaseInfo?caseRegId=${regId}`);
-            const d = await res.json();
-            if (!d) return;
-            el('AppellantName').value = d.appellantName || '';
-            el('OriginalPurpose').value = d.originalPurpose || '';
-        });
-
-        el('UploadFile').addEventListener('change', function () {
-            el('FileUploaded').value = this.files[0]?.name || '';
-        });
-
-        // ---------- Members grid ----------
-        function renumber() {
-            document.querySelectorAll('#memberRows tr').forEach((tr, i) => tr.querySelector('.row-sno').textContent = i + 1);
-        }
-
-        function addMemberRow() {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                        <td><input type="checkbox" class="row-check" /></td>
-                        <td class="row-sno"></td>
-                        <td><select class="row-member form-select">${memberOptions()}</select></td>`;
-            el('memberRows').appendChild(tr);
-            renumber();
-        }
-
-        el('btnAddRow').addEventListener('click', () => {
-            const last = document.querySelector('#memberRows tr:last-child .row-member');
-            if (last && !last.value) { alert('Please select a member in the current row first.'); return; }
-            addMemberRow();
-        });
-
-        el('btnDeleteRow').addEventListener('click', () => {
-            document.querySelectorAll('.row-check:checked').forEach(c => c.closest('tr').remove());
-            if (!document.querySelector('#memberRows tr')) addMemberRow();
-            renumber();
-        });
-
-        el('chkAll').addEventListener('change', function () {
-            document.querySelectorAll('.row-check').forEach(c => c.checked = this.checked);
-        });
-
-        // ---------- Submit ----------
-        function clearErrors() {
-            ['errCaseType', 'errCaseNo', 'errDecisionDate'].forEach(id => el(id).textContent = '');
-        }
-
-        el('btnSubmit').addEventListener('click', async () => {
-            clearErrors();
-            let ok = true;
-            if (!el('CaseTypeId').value) { el('errCaseType').textContent = 'Case Type is required'; ok = false; }
-            if (!el('CaseNo').value) { el('errCaseNo').textContent = 'Case No is required'; ok = false; }
-            if (!el('DecisionDate').value) { el('errDecisionDate').textContent = 'Decision Date is required'; ok = false; }
-            if (!ok) return;
-
-            const memberIds = [...document.querySelectorAll('.row-member')]
-                .map(s => s.value).filter(v => v).map(Number);
-
-            const fd = new FormData();
-            fd.append('CaseTypeId', el('CaseTypeId').value);
-            fd.append('CaseTypeName', el('CaseTypeId').selectedOptions[0].text);
-            fd.append('CaseNo', el('CaseNo').value);
-            fd.append('CaseRegId', el('CaseNo').selectedOptions[0].dataset.regid || '');
-            fd.append('AppellantName', el('AppellantName').value);
-            fd.append('OriginalPurpose', el('OriginalPurpose').value);
-            fd.append('DecisionPurposeId', el('DecisionPurposeId').value);
-            fd.append('DecisionDate', el('DecisionDate').value);
-            fd.append('DecisionContent', el('DecisionContent').value);
-            fd.append('DecisionSummary', el('DecisionSummary').value);
-            fd.append('membersJson', JSON.stringify(memberIds));
-            if (el('UploadFile').files[0]) fd.append('UploadFile', el('UploadFile').files[0]);
-
-            el('btnSubmit').disabled = true;
-            try {
-                const res = await fetch('/CaseDecision/Save', {
-                    method: 'POST',
-                    headers: { 'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value },
-                    body: fd
-                });
-                const r = await res.json();
-                alert(r.message);
-                if (r.success) resetForm();
-            } catch (e) {
-                console.error(e);
-                alert('Save failed due to a network or server error.');
-            } finally {
-                el('btnSubmit').disabled = false;
-            }
-        });
-
-        function resetForm() {
-            ['CaseTypeId', 'DecisionPurposeId', 'DecisionDate', 'OriginalPurpose', 'AppellantName',
-                'FileUploaded', 'MCaseNo', 'DecisionContent', 'DecisionSummary', 'UploadFile']
-                .forEach(id => el(id).value = '');
-            el('CaseNo').innerHTML = '<option value="">Select an option</option>';
-            el('memberRows').innerHTML = '';
-            addMemberRow();
-            clearErrors();
-        }
-
-        el('btnNew').addEventListener('click', resetForm);
-        addMemberRow();
-
-        // ---------- Prefill (Pending Decision page se aane par) ----------
-        const prefill = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
-                                                    ViewBag.Prefill as GCMS.Models.CaseDecisionInfo,
-                    new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase }));
-
-        async function applyPrefill() {
-            if (!prefill || !prefill.caseTypeId) return;
-
-            el('CaseTypeId').value = prefill.caseTypeId;
-
-            el('caseNoLoader').style.display = 'block';
-            el('CaseNo').disabled = true;
-            try {
-                const res = await fetch(`/CaseDecision/GetCaseNos?caseTypeId=${prefill.caseTypeId}`);
-                const rows = await res.json();
-
-                el('CaseNo').innerHTML = '<option value="">Select an option</option>' +
-                    rows.map(r => `<option value="${r.value}" data-regid="${r.caseRegId ?? ''}">${r.text}</option>`).join('');
-
-                // Case No ko value ya regId se match karo
-                const target = [...el('CaseNo').options].find(o =>
-                    (o.value || '').trim() === (prefill.caseNo || '').trim() ||
-                    o.dataset.regid === String(prefill.caseRegId));
-
-                if (target) el('CaseNo').value = target.value;
-            } catch (e) {
-                console.error(e);
-                alert('Failed to load case numbers.');
-            } finally {
-                el('caseNoLoader').style.display = 'none';
-                el('CaseNo').disabled = false;
-            }
-
-            el('AppellantName').value = prefill.appellantName || '';
-            el('OriginalPurpose').value = prefill.originalPurpose || '';
-            el('MCaseNo').value = prefill.caseNo || '';
-        }
-
-        applyPrefill();
-
-        const quill = new Quill('#editor', {
-            theme: 'snow',
-            modules: {
-                toolbar: [
-                    ['bold', 'italic', 'underline', 'strike'],
-                    [{ script: 'sub' }, { script: 'super' }],
-                    [{ list: 'ordered' }, { list: 'bullet' }],
-                    [{ indent: '-1' }, { indent: '+1' }],
-                    [{ align: [] }],
-                    [{ font: [] }, { size: ['small', false, 'large', 'huge'] }],
-                    [{ color: [] }, { background: [] }],
-                    ['link', 'image', 'video'],
-                    ['clean']
-                ],
-                history: {
-                    delay: 1000,
-                    maxStack: 100,
-                    userOnly: true
+            // ---------- Quill editor ----------
+            var quill = new Quill('#editor', {
+                theme: 'snow',
+                modules: {
+                    toolbar: [
+                        ['bold', 'italic', 'underline', 'strike'],
+                        [{ script: 'sub' }, { script: 'super' }],
+                        [{ list: 'ordered' }, { list: 'bullet' }],
+                        [{ indent: '-1' }, { indent: '+1' }],
+                        [{ align: [] }],
+                        [{ font: [] }, { size: ['small', false, 'large', 'huge'] }],
+                        [{ color: [] }, { background: [] }],
+                        ['link', 'image', 'video'],
+                        ['clean']
+                    ],
+                    history: { delay: 1000, maxStack: 100, userOnly: true }
                 }
+            });
+
+            // Khali editor ka HTML "<p><br></p>" hota hai, isliye text check karo
+            function getContent() {
+                return quill.getText().trim() === '' ? '' : quill.root.innerHTML;
             }
+
+            // ---------- Helpers ----------
+            function esc(v) {
+                return String(v == null ? '' : v)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            }
+
+            function initSelect($s) {
+                $s.select2({ width: '100%', placeholder: 'Select an option' });
+            }
+
+            function clearErrors() {
+                $('#errCaseType, #errCaseNo, #errDecisionDate').text('');
+            }
+
+            // ---------- Select2 init (saare fixed dropdowns) ----------
+            initSelect($('#CaseTypeId, #CaseNo, #DecisionPurposeId'));
+
+            // ---------- Case Type -> Case No ----------
+            function loadCaseNos(typeId, done) {
+
+                $('#CaseNo').html(emptyOpt).trigger('change.select2');
+
+                if (!typeId) {
+                    if (done) done();
+                    return;
+                }
+
+                $('#caseNoLoader').show();
+                $('#CaseNo').prop('disabled', true);
+
+                $.getJSON('/CaseDecision/GetCaseNos', { caseTypeId: typeId })
+                    .done(function (rows) {
+                        var html = emptyOpt;
+                        $.each(rows, function (i, r) {
+                            html += '<option value="' + esc(r.value) + '" data-regid="' + esc(r.caseRegId || '') + '">'
+                                + esc(r.text) + '</option>';
+                        });
+                        $('#CaseNo').html(html);
+                    })
+                    .fail(function () {
+                        alert('Failed to load case numbers.');
+                    })
+                    .always(function () {
+                        $('#caseNoLoader').hide();
+                        $('#CaseNo').prop('disabled', false).trigger('change.select2');
+                        if (done) done();
+                    });
+            }
+
+            $('#CaseTypeId').on('change', function () {
+                $('#OriginalPurpose, #AppellantName, #MCaseNo').val('');
+                loadCaseNos($(this).val());
+            });
+
+            // ---------- Case No -> details (SP Action 5) ----------
+            $('#CaseNo').on('change', function () {
+                $('#OriginalPurpose, #AppellantName').val('');
+                $('#MCaseNo').val($(this).val());
+
+                var regId = $(this).find('option:selected').data('regid');
+                if (!$(this).val() || !regId) return;
+
+                $.getJSON('/CaseDecision/GetCaseInfo', { caseRegId: regId }).done(function (d) {
+                    if (!d) return;
+                    $('#AppellantName').val(d.appellantName || '');
+                    $('#OriginalPurpose').val(d.originalPurpose || '');
+                });
+            });
+
+            // ---------- File name ----------
+            $('#UploadFile').on('change', function () {
+                var f = this.files && this.files[0];
+                $('#FileUploaded').val(f ? f.name : '');
+            });
+
+            // ---------- Members grid (har row me Select2) ----------
+            function memberOptions() {
+                var html = emptyOpt;
+                $.each(memberOpts, function (i, o) {
+                    html += '<option value="' + esc(o.value) + '">' + esc(o.text) + '</option>';
+                });
+                return html;
+            }
+
+            function renumber() {
+                $('#memberRows tr').each(function (i) {
+                    $(this).find('.row-sno').text(i + 1);
+                });
+            }
+
+            function addMemberRow() {
+                var $tr = $(
+                    '<tr>' +
+                    '<td><input type="checkbox" class="row-check" /></td>' +
+                    '<td class="row-sno"></td>' +
+                    '<td><select class="row-member form-select">' + memberOptions() + '</select></td>' +
+                    '</tr>'
+                );
+                $('#memberRows').append($tr);
+                initSelect($tr.find('.row-member'));
+                renumber();
+            }
+
+            $('#btnAddRow').on('click', function () {
+                var last = $('#memberRows tr:last-child .row-member');
+                if (last.length && !last.val()) {
+                    alert('Please select a member in the current row first.');
+                    return;
+                }
+                addMemberRow();
+            });
+
+            $('#btnDeleteRow').on('click', function () {
+                $('#memberRows .row-check:checked').closest('tr').remove();
+                if ($('#memberRows tr').length === 0) addMemberRow();
+                $('#chkAll').prop('checked', false);
+                renumber();
+            });
+
+            $('#chkAll').on('change', function () {
+                $('#memberRows .row-check').prop('checked', $(this).is(':checked'));
+            });
+
+            // ---------- Submit ----------
+            $('#btnSubmit').on('click', function () {
+
+                clearErrors();
+                var ok = true;
+
+                if (!$('#CaseTypeId').val()) { $('#errCaseType').text('Case Type is required'); ok = false; }
+                if (!$('#CaseNo').val()) { $('#errCaseNo').text('Case No is required'); ok = false; }
+                if (!$('#DecisionDate').val()) { $('#errDecisionDate').text('Decision Date is required'); ok = false; }
+                if (!ok) return;
+
+                var memberIds = [];
+                $('.row-member').each(function () {
+                    var v = $(this).val();
+                    if (v) memberIds.push(Number(v));
+                });
+
+                var fd = new FormData();
+                fd.append('CaseTypeId', $('#CaseTypeId').val());
+                fd.append('CaseTypeName', $('#CaseTypeId option:selected').text());
+                fd.append('CaseNo', $('#CaseNo').val());
+                fd.append('CaseRegId', $('#CaseNo option:selected').data('regid') || '');
+                fd.append('AppellantName', $('#AppellantName').val());
+                fd.append('OriginalPurpose', $('#OriginalPurpose').val());
+                fd.append('DecisionPurposeId', $('#DecisionPurposeId').val());
+                fd.append('DecisionDate', $('#DecisionDate').val());
+                fd.append('DecisionContent', getContent());
+                fd.append('DecisionSummary', $('#DecisionSummary').val());
+                fd.append('membersJson', JSON.stringify(memberIds));
+
+                var file = $('#UploadFile')[0].files[0];
+                if (file) fd.append('UploadFile', file);
+
+                $('#btnSubmit').prop('disabled', true);
+
+                $.ajax({
+                    url: '/CaseDecision/Save',
+                    type: 'POST',
+                    data: fd,
+                    processData: false,
+                    contentType: false,
+                    headers: { RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val() },
+                    success: function (r) {
+                        alert(r.message);
+                        if (r.success) resetForm();
+                    },
+                    error: function () {
+                        alert('Save failed due to a network or server error.');
+                    },
+                    complete: function () {
+                        $('#btnSubmit').prop('disabled', false);
+                    }
+                });
+            });
+
+            // ---------- New / Reset ----------
+            function resetForm() {
+                $('#CaseTypeId, #DecisionPurposeId').val('').trigger('change.select2');
+                $('#CaseNo').html(emptyOpt).trigger('change.select2');
+
+                $('#DecisionDate, #OriginalPurpose, #AppellantName, #FileUploaded, #MCaseNo, #DecisionSummary, #UploadFile').val('');
+
+                quill.setText('');
+
+                $('#memberRows').empty();
+                addMemberRow();
+                clearErrors();
+            }
+
+            $('#btnNew').on('click', resetForm);
+
+            // ---------- Prefill (Pending Decision page se aane par) ----------
+            function applyPrefill() {
+
+                if (!prefill || !prefill.caseTypeId) return;
+
+                $('#CaseTypeId').val(String(prefill.caseTypeId)).trigger('change.select2');
+
+                loadCaseNos(prefill.caseTypeId, function () {
+
+                    var $target = $('#CaseNo option').filter(function () {
+                        return $.trim($(this).val()) === $.trim(prefill.caseNo || '')
+                            || String($(this).data('regid')) === String(prefill.caseRegId);
+                    }).first();
+
+                    if ($target.length) {
+                        $('#CaseNo').val($target.val()).trigger('change.select2');
+                    }
+
+                    $('#AppellantName').val(prefill.appellantName || '');
+                    $('#OriginalPurpose').val(prefill.originalPurpose || '');
+                    $('#MCaseNo').val(prefill.caseNo || '');
+                });
+            }
+
+            // ---------- Start ----------
+            addMemberRow();
+            applyPrefill();
+
         });
     </script>
 }

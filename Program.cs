@@ -19,6 +19,8 @@ using System.Globalization;
 var builder = WebApplication.CreateBuilder(args);
 
 var culture = new CultureInfo("en-GB");
+culture.DateTimeFormat.ShortDatePattern = "dd-MM-yyyy";
+culture.DateTimeFormat.DateSeparator = "-";
 
 CultureInfo.DefaultThreadCurrentCulture = culture;
 CultureInfo.DefaultThreadCurrentUICulture = culture;

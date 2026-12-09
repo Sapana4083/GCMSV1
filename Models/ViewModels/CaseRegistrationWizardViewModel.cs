@@ -164,6 +164,7 @@ namespace GCMS.Models.ViewModels
         public IEnumerable<SelectListItem> Advocates { get; set; } = new List<SelectListItem>();
 
         public IEnumerable<SelectListItem> Departments { get; set; } = new List<SelectListItem>();
+        public long? DecisionId { get;  set; }
 
         #endregion
     }

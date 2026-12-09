@@ -13,8 +13,15 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 
+using System.Globalization;
+
+
 var builder = WebApplication.CreateBuilder(args);
 
+var culture = new CultureInfo("en-GB");
+
+CultureInfo.DefaultThreadCurrentCulture = culture;
+CultureInfo.DefaultThreadCurrentUICulture = culture;
 
 // ============================================================
 // KESTREL

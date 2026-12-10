@@ -319,17 +319,17 @@
        
 
         <div class="row">
-            <div class="col-md-3 mb-3">
+            <div class="col-md-6 mb-3">
                 <label asp-for="CaseDetails">Case Details</label>
                 <textarea asp-for="CaseDetails" class="form-control" readonly></textarea>
             </div>
 
-            <div class="col-md-3 mb-3 span-2">
+            <div class="col-md-6 mb-3 span-2">
                 <label asp-for="Remark">Remark</label>
                 <textarea asp-for="Remark" class="form-control"></textarea>
             </div>
 
-            <div class="col-md-3 mb-3">
+            <div class="col-md-6 mb-3">
                 <label asp-for="ReviseCasePurposeId">Revise Case Purpose <span class="required-mark">*</span></label>
                 <select asp-for="ReviseCasePurposeId" class="form-select">
                     <option value="">Select an option</option>
@@ -344,7 +344,7 @@
                 <span asp-validation-for="ReviseCasePurposeId"></span>
             </div>
 
-            <div class="col-md-3 mb-3">
+            <div class="col-md-6 mb-3">
                 <label asp-for="NextHearingDate">Next Hearing Date <span class="required-mark">*</span></label>
                 <div class="date-input-wrap">
                     <input asp-for="NextHearingDate" type="date" class="form-control" />
@@ -458,13 +458,13 @@
             });
         }
 
-        function selectCaseNo(caseNo, caseRegId) {
-            if (caseNoHidden) caseNoHidden.value = caseNo || '';
-            if (caseRegIdInput) caseRegIdInput.value = caseRegId || '';
-            if (caseNoDisplayText) caseNoDisplayText.textContent = caseNo || 'Select an option';
-            caseNoDisplay?.classList.toggle('has-value', Boolean(caseNo));
-            caseNoSearchSelect?.classList.remove('open');
-        }
+        // function selectCaseNo(caseNo, caseRegId) {
+        //     if (caseNoHidden) caseNoHidden.value = caseNo || '';
+        //     if (caseRegIdInput) caseRegIdInput.value = caseRegId || '';
+        //     if (caseNoDisplayText) caseNoDisplayText.textContent = caseNo || 'Select an option';
+        //     caseNoDisplay?.classList.toggle('has-value', Boolean(caseNo));
+        //     caseNoSearchSelect?.classList.remove('open');
+        // }
 
         function openCaseNoSearch() {
             caseNoSearchSelect?.classList.add('open');
@@ -483,6 +483,32 @@
             if (caseRegIdInput) {
                 caseRegIdInput.value = selected?.caseRegId || '';
             }
+        }
+
+        function selectCaseNo(caseNo, caseRegId) {
+            if (caseNoHidden) caseNoHidden.value = caseNo || '';
+            if (caseRegIdInput) caseRegIdInput.value = caseRegId || '';
+            if (caseNoDisplayText) caseNoDisplayText.textContent = caseNo || 'Select an option';
+            caseNoDisplay?.classList.toggle('has-value', Boolean(caseNo));
+            caseNoSearchSelect?.classList.remove('open');
+
+            const detailsBox = document.getElementById('CaseDetails');
+            if (detailsBox) detailsBox.value = '';
+            if (!caseRegId) return;
+
+            fetch(`/CaseFeedback/GetCaseDetails?caseId=${encodeURIComponent(caseRegId)}`)
+                .then(r => r.json())
+                .then(d => {
+                    if (!d.found) return;
+                    if (detailsBox) detailsBox.value = d.details || '';
+
+                    const purpose = document.getElementById('ReviseCasePurposeId');
+                    if (purpose && d.casePurposeId) purpose.value = d.casePurposeId;
+
+                    const next = document.getElementById('NextHearingDate');
+                    if (next && d.hearingDate) next.value = d.hearingDate;
+                })
+                .catch(err => console.error(err));
         }
 
         caseTypeSelect?.addEventListener('change', function () {

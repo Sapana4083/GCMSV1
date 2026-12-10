@@ -63,6 +63,21 @@ namespace GCMS.Controllers
         }
 
         [HttpGet]
+        public async Task<JsonResult> GetCaseDetails(long caseId)
+        {
+            var d = await _caseFeedbackService.GetCaseDetailsAsync(caseId);
+            if (d == null) return Json(new { found = false });
+
+            return Json(new
+            {
+                found = true,
+                details = d.ToDetailsText(),
+                casePurposeId = d.CasePurposeId,
+                hearingDate = d.HearingDate?.ToString("yyyy-MM-dd")
+            });
+        }
+
+        [HttpGet]
         public async Task<IActionResult> GetCaseNos(long caseTypeId, string? manualCaseNo)
         {
             var courtCode = HttpContext.Session.GetString("CourtCode") ?? "0";

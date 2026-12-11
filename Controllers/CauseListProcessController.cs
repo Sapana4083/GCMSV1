@@ -21,7 +21,7 @@ namespace GCMS.Controllers
                 CourtCode = HttpContext.Session.GetString("CourtCode") ?? "0",
                 DocDate = DateTime.Today,
                 HearingDate = DateTime.Today,
-                CauseListType = "R"
+                //CauseListType = "R"
             };
 
             return View(model);
@@ -35,7 +35,17 @@ namespace GCMS.Controllers
             {
                 model.CourtCode = HttpContext.Session.GetString("CourtCode") ?? model.CourtCode;
 
+                if (model.HearingDate.HasValue && model.HearingDate.Value.Date < DateTime.Today)
+                {
+                    ModelState.AddModelError(
+                        nameof(model.HearingDate),
+                        "Previous dates are not allowed."
+                    );
+                }
+
                 await _service.GenerateCauseListAsync(model);
+
+
 
                 return Json(new
                 {
@@ -53,7 +63,7 @@ namespace GCMS.Controllers
             }
         }
 
-        
+
         [HttpGet]
         public async Task<JsonResult> GetGeneratedList(DateTime hearingDate)
         {

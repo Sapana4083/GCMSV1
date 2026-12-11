@@ -41,8 +41,15 @@
             </div>
 
             <div class="col-md-3 mb-3">
-                <label asp-for="HearingDate" class="form-label">Hearing Date<span class="text-danger">*</span></label>
-                <input asp-for="HearingDate" type="date" class="form-control" />
+                <label asp-for="HearingDate" class="form-label">
+                    Hearing Date <span class="text-danger">*</span>
+                </label>
+
+                <input asp-for="HearingDate"
+                       type="date"
+                       class="form-control"
+                       min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+
                 <span class="text-danger" id="errHearingDate"></span>
             </div>
 

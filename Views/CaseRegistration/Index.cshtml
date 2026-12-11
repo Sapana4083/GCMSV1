@@ -108,6 +108,7 @@
 
 
     <input asp-for="Id" id="CaseId" type="hidden" />
+    <div id="alertContainer" class="px-2 mt-2"></div>
     <div class="wizard">
 
         <div class="wizard-step active" id="wizard1">
@@ -156,6 +157,7 @@
             <div class="card-body">
 
                 <div class="row">
+                   
                     @* <div class="col-md-6 mb-3">
 
                             <label>State</label>
@@ -203,11 +205,12 @@
                     </div>
                     <div class="col-md-2 mb-4">
                         <div class="is-impugned-container">
-                            <label class="form-label fw-semibold mb-2">Is Impungned</label>
+                            <label class="form-label fw-semibold mb-2">Is Impugned</label>
 
                             <div class="form-check form-switch">
-                                @* <input class="form-check-input" type="checkbox" id="IsImpungned"> *@
-                                <input asp-for="IsImpungned" class="form-check-input" type="checkbox" />
+                                <input asp-for="IsImpungned"
+                                       class="form-check-input"
+                                       type="checkbox" />
                             </div>
                         </div>
                     </div>
@@ -228,13 +231,13 @@
 
                     </div> *@
                     <div class="col-md-4 mb-4">
-
-                        <label asp-for="DateofImpugnedOrder"></label>
+                        <label asp-for="DateofImpugnedOrder" class="">Date of Impugned Order <span class="text-danger">*</span></label>
 
                         <input asp-for="DateofImpugnedOrder"
                                class="form-control"
-                               type="date" />
-
+                               type="date"
+                               id="DateofImpugnedOrder"
+                               disabled />
                     </div>
                     <div class="col-md-4 mb-4">
 
@@ -439,7 +442,7 @@
             </div>
 
             <div class="card-body">
-
+                <div id="alertContainer" class="px-3"></div>
                 <div class="row">
                     <div class="col-md-4 mb-4">
 
@@ -835,6 +838,26 @@
                    
                     $(document).ready(function () {
 
+                        function toggleImpugnedDate() {
+
+                            var isImpugned = $("#IsImpungned").is(":checked");
+
+                            $("#DateofImpugnedOrder").prop("disabled", !isImpugned);
+
+                            // Checkbox OFF hone par date clear karein
+                            if (!isImpugned) {
+                                $("#DateofImpugnedOrder").val("");
+                            }
+                        }
+
+                        // Page load par checkbox ki existing value check karein
+                        toggleImpugnedDate();
+
+                        // Checkbox change event
+                        $("#IsImpungned").on("change", function () {
+                            toggleImpugnedDate();
+                        });
+
                         // ============================================
                         // 1. STEP NAVIGATION
                         // ============================================
@@ -862,7 +885,7 @@
                         }
 
                         function alertRequired(message) {
-                            alert(message);
+                            showBootstrapAlert("danger", message);
                             return false;
                         }
 

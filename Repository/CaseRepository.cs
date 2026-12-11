@@ -198,11 +198,11 @@ namespace GCMS.Repository
             cmd.Parameters.Add("p_privadvocatee", OracleDbType.Varchar2).Value =
                 (object?)privateAdvocateList ?? DBNull.Value;
 
-            cmd.Parameters.Add("p_decision_id", OracleDbType.Int64).Value = model.DecisionId ?? (object)DBNull.Value;
+            //cmd.Parameters.Add("p_decision_id", OracleDbType.Int64).Value = model.DecisionId ?? (object)DBNull.Value;
 
            
-            cmd.Parameters.Add("p_resp_advocate", OracleDbType.Int64).Value =
-                model.RespondentAdvocateId ?? (object)DBNull.Value;
+            //cmd.Parameters.Add("p_resp_advocate", OracleDbType.Int64).Value =
+            //    model.RespondentAdvocateId ?? (object)DBNull.Value;
 
 
             cmd.Parameters.Add("p_decision_id", OracleDbType.Int64).Value =

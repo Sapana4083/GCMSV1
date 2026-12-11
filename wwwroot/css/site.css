@@ -9,6 +9,26 @@
     box-sizing: border-box;
 }
 
+#alertContainer {
+    margin-left: 20px;
+    margin-right: 10px;
+}
+
+    #alertContainer .alert {
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 500;
+        padding: 14px 18px;
+    }
+
+    #alertContainer .alert-danger {
+        border-left: 5px solid #dc3545;
+    }
+
+    #alertContainer .alert-success {
+        border-left: 5px solid #198754;
+    }
+
 /*
  Select Box Select2 
 */

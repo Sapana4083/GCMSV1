@@ -300,33 +300,40 @@
                 <span asp-validation-for="CaseNo"></span>
             </div>
 
-            <div class="col-md-3 mb-3">
-                <label asp-for="StayDate">Stay Date</label>
-                <div class="date-input-wrap">
-                    <input asp-for="StayDate" type="date" class="form-control" />
-                   
-                </div>
-            </div>
-
             <div class="col-md-3 mb-3 d-flex flex-column">
                 <label asp-for="StayCheck">Stay Check</label>
+
                 <label class="stay-switch mt-2" title="Stay Check">
                     <input asp-for="StayCheck" type="checkbox" />
                     <span class="stay-slider"></span>
                 </label>
             </div>
+
+            <div class="col-md-3 mb-3">
+                <label asp-for="StayDate" class="form-label">
+                    Stay Date <span class="text-danger">*</span>
+                </label>
+
+                <div class="date-input-wrap">
+                    <input asp-for="StayDate"
+                           type="date"
+                           class="form-control"
+                           id="StayDate"
+                           disabled />
+                </div>
             </div>
+        </div>
        
 
         <div class="row">
             <div class="col-md-6 mb-3">
                 <label asp-for="CaseDetails">Case Details</label>
-                <textarea asp-for="CaseDetails" class="form-control" readonly></textarea>
+                <textarea asp-for="CaseDetails" class="form-control" rows="5" readonly></textarea>
             </div>
 
             <div class="col-md-6 mb-3 span-2">
                 <label asp-for="Remark">Remark</label>
-                <textarea asp-for="Remark" class="form-control"></textarea>
+                <textarea asp-for="Remark" class="form-control" rows="5"></textarea>
             </div>
 
             <div class="col-md-6 mb-3">
@@ -436,6 +443,29 @@
                 }
             }
         }
+
+        $(document).ready(function () {
+
+            function toggleStayDate() {
+
+                var isStayChecked = $("#StayCheck").is(":checked");
+
+                $("#StayDate").prop("disabled", !isStayChecked);
+
+                if (!isStayChecked) {
+                    $("#StayDate").val("");
+                }
+            }
+
+            // On page load
+            toggleStayDate();
+
+            // On checkbox change
+            $("#StayCheck").on("change", function () {
+                toggleStayDate();
+            });
+
+        });
 
         function renderCaseNoOptions(rows) {
             if (!caseNoOptions) return;

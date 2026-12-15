@@ -367,7 +367,7 @@
                 <label class="upload-zone">
                     <i class="bi bi-paperclip me-1"></i>
                     <span id="uploadText">Drop files here or click to upload</span>
-                    <input asp-for="UploadFiles" type="file" multiple accept=".pdf,application/pdf" onchange="validatePdfFiles(this)"  />
+                    <input asp-for="UploadFiles" type="file" accept=".pdf,application/pdf" onchange="validatePdfFiles(this)" />
                 </label>
             </div>
         </div>
@@ -582,20 +582,29 @@
 
     <script>
         function validatePdfFiles(input) {
+            const MAX_BYTES = 1 * 1024 * 1024; // 1 MB
             const files = Array.from(input.files);
-            const invalidFiles = files.filter(file =>
-                file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")
-            );
+            const label = document.getElementById("uploadText");
+            const defaultText = "Drop files here or click to upload";
 
-            if (invalidFiles.length > 0) {
+            const notPdf = files.some(f =>
+                f.type !== "application/pdf" && !f.name.toLowerCase().endsWith(".pdf"));
+
+            if (notPdf) {
                 alert("Only PDF files are allowed.");
-                input.value = ""; // clear the selection
-                document.getElementById("uploadText").textContent = "Drop files here or click to upload";
+                input.value = "";
+                label.textContent = defaultText;
                 return;
             }
 
-            document.getElementById("uploadText").textContent =
-                files.length === 1 ? files[0].name : `${files.length} files selected`;
+            if (files.some(f => f.size > MAX_BYTES)) {
+                alert("File size must not exceed 1 MB.");
+                input.value = "";
+                label.textContent = defaultText;
+                return;
+            }
+
+            label.textContent = files.length === 1 ? files[0].name : defaultText;
         }
     </script>
 }

@@ -1,6 +1,7 @@
 using GCMS.Models.ViewModels;
 using GCMS.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using System.Text;
 
 namespace GCMS.Controllers
 {
@@ -10,6 +11,8 @@ namespace GCMS.Controllers
         private readonly ICasePurposeService _casePurposeService;
         private readonly ICaseFeedbackService _caseFeedbackService;
         private readonly IWebHostEnvironment _webHostEnvironment;
+
+        private const long MaxFileSizeBytes = 1 * 1024 * 1024; // 1 MB
 
         public CaseFeedbackController(
             ICaseTypeService caseTypeService,
@@ -93,25 +96,68 @@ namespace GCMS.Controllers
             ViewBag.CasePurposeList = await _casePurposeService.GetCasePurposeAsync(1, 1000);
         }
 
-        private async Task<(string? FileName, string? FilePath)> SaveUploadedFile(List<IFormFile> files)
+        // Sirf PDF, max 1 MB, ek hi file. Server share: ...\RCSAT\casefeedback\{courtCode}\
+        private async Task<(string? FileName, string? FolderPath, string? Error)> SaveUploadedFileAsync(
+            List<IFormFile>? files, string courtCode, string? caseNo)
         {
-            var file = files?.FirstOrDefault(f => f.Length > 0);
+            var selected = files?.Where(f => f != null && f.Length > 0).ToList() ?? new List<IFormFile>();
 
-            if (file == null)
+            // File optional hai
+            if (selected.Count == 0)
+                return (null, null, null);
+
+            if (selected.Count > 1)
+                return (null, null, "Only one PDF file can be uploaded.");
+
+            var file = selected[0];
+
+            // Size
+            if (file.Length > MaxFileSizeBytes)
+                return (null, null, "File size must not exceed 1 MB.");
+
+            // Extension
+            var originalName = Path.GetFileName(file.FileName);
+            if (!string.Equals(Path.GetExtension(originalName), ".pdf", StringComparison.OrdinalIgnoreCase))
+                return (null, null, "Only PDF files are allowed.");
+
+            // Asli content PDF hai ya nahi ("%PDF-" se shuru hota hai)
+            var header = new byte[5];
+            await using (var probe = file.OpenReadStream())
             {
-                return (null, null);
+                var read = await probe.ReadAsync(header, 0, header.Length);
+                if (read < 5 || Encoding.ASCII.GetString(header) != "%PDF-")
+                    return (null, null, "Invalid PDF file.");
             }
 
-            var uploadPath = Path.Combine(_webHostEnvironment.WebRootPath, "uploads", "case-feedback");
-            Directory.CreateDirectory(uploadPath);
+            // Court code sirf digits (path tampering se bachne ke liye)
+            if (string.IsNullOrWhiteSpace(courtCode) || !courtCode.All(char.IsDigit))
+                return (null, null, "Court code is invalid. Please login again.");
 
-            var storedFileName = $"{Guid.NewGuid():N}_{Path.GetFileName(file.FileName)}";
-            var fullPath = Path.Combine(uploadPath, storedFileName);
+            var basePath = _configuration["FileStorage:CaseFeedbackPath"]
+                           ?? @"\\172.22.204.24\gcms_axpert\RCSAT\casefeedback";
 
-            await using var stream = new FileStream(fullPath, FileMode.Create);
-            await file.CopyToAsync(stream);
+            var folder = Path.Combine(basePath, courtCode);
+            Directory.CreateDirectory(folder);
 
-            return (file.FileName, $"/uploads/case-feedback/{storedFileName}");
+            // 00001/2026 -> 00001_2026
+            var casePart = string.IsNullOrWhiteSpace(caseNo)
+                ? "case"
+                : new string(caseNo.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
+
+            var safeOriginal = string.Concat(
+                Path.GetFileNameWithoutExtension(originalName)
+                    .Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+
+            var storedName = $"{casePart}_{DateTime.Now:ddMMMyyHHmmss}_{safeOriginal}.pdf";
+            var fullPath = Path.Combine(folder, storedName);
+
+            await using (var stream = new FileStream(fullPath, FileMode.CreateNew))
+            {
+                await file.CopyToAsync(stream);
+            }
+
+            // Axpert jaisa: folder path trailing "\" ke saath
+            return (storedName, folder + Path.DirectorySeparatorChar, null);
         }
     }
 }

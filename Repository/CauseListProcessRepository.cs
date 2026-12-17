@@ -126,8 +126,8 @@ namespace GCMS.Repository
             cmd.Parameters.Add(message);
 
             cmd.Parameters.Add("P_DOCDT", OracleDbType.Date).Value = docDate?.Date ?? (object)DBNull.Value;
-            cmd.Parameters.Add("P_TYPE", OracleDbType.Varchar2).Value = Str(type);
-            cmd.Parameters.Add("P_TYPEL", OracleDbType.Varchar2).Value = Str(typeL);
+            cmd.Parameters.Add("P_TYPE", OracleDbType.Varchar2).Value = Str(typeL);
+            cmd.Parameters.Add("P_TYPEL", OracleDbType.Varchar2).Value = Str(type);
             cmd.Parameters.Add("P_USERNAME", OracleDbType.Varchar2).Value = Str(userName);
 
             return cmd;

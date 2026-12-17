@@ -23,5 +23,8 @@ namespace GCMS.Models.ViewModels
 
         [Display(Name = "Court Code")]
         public string? CourtCode { get; set; }
+
+        [Display(Name = "User Name")]
+        public string? UserName { get; set; }
     }
 }

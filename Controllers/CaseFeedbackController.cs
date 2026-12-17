@@ -10,7 +10,7 @@ namespace GCMS.Controllers
         private readonly ICaseTypeService _caseTypeService;
         private readonly ICasePurposeService _casePurposeService;
         private readonly ICaseFeedbackService _caseFeedbackService;
-        private readonly IWebHostEnvironment _webHostEnvironment;
+        private readonly IConfiguration _configuration;
 
         private const long MaxFileSizeBytes = 1 * 1024 * 1024; // 1 MB
 
@@ -18,12 +18,12 @@ namespace GCMS.Controllers
             ICaseTypeService caseTypeService,
             ICasePurposeService casePurposeService,
             ICaseFeedbackService caseFeedbackService,
-            IWebHostEnvironment webHostEnvironment)
+            IConfiguration configuration)
         {
             _caseTypeService = caseTypeService;
             _casePurposeService = casePurposeService;
             _caseFeedbackService = caseFeedbackService;
-            _webHostEnvironment = webHostEnvironment;
+            _configuration = configuration;
         }
 
         [HttpGet]
@@ -45,9 +45,19 @@ namespace GCMS.Controllers
 
             try
             {
-                var (fileName, filePath) = await SaveUploadedFile(model.UploadFiles);
-                model.SavedFileName = fileName;
-                model.SavedFilePath = filePath;
+                var courtCode = HttpContext.Session.GetString("CourtCode") ?? "";
+
+                var upload = await SaveUploadedFileAsync(model.UploadFiles, courtCode, model.CaseNo);
+
+                if (upload.Error != null)
+                {
+                    ModelState.AddModelError(string.Empty, upload.Error);
+                    await BindDropdowns();
+                    return View(model);
+                }
+
+                model.SavedFileName = upload.FileName;   // AXPFILE_DEMO
+                model.SavedFilePath = upload.FolderPath; // AXPFILEPATH_DEMO
 
                 var userName = HttpContext.Session.GetString("Username") ?? User.Identity?.Name ?? "SYSTEM";
 

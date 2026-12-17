@@ -9,7 +9,7 @@ namespace GCMS.Repository
 {
     public class CauseListProcessRepository : ICauseListProcessRepository
     {
-        private const string Proc = "sp_tribunal_causelist_process";
+        private const string Proc = "SP_TRIBUNAL_CAUSELIST_ACTION";
         private readonly ApplicationDbContext _context;
 
         public CauseListProcessRepository(ApplicationDbContext context)
@@ -28,7 +28,7 @@ namespace GCMS.Repository
             if (conn.State != ConnectionState.Open)
                 await conn.OpenAsync();
 
-            using var cmd = BuildCmd(conn, 1, null, hearingDate, null, null, courtCode);
+            using var cmd = BuildCmd(conn, 1, hearingDate, courtCode, null, null, null, null, out _);
 
             try
             {
@@ -59,7 +59,8 @@ namespace GCMS.Repository
         }
 
         // ───────────────────────────────────────────────
-        // ACTION 2 — GENERATE (SP COMMIT nahi karta, isliye transaction)
+        // ACTION 2 — GENERATE (process record insert, trigger cases banata hai)
+        // SP COMMIT nahi karta, isliye transaction.
         // ───────────────────────────────────────────────
         public async Task GenerateCauseListAsync(CauseListGenerateViewModel model)
         {
@@ -71,8 +72,16 @@ namespace GCMS.Repository
 
             try
             {
-                using var cmd = BuildCmd(conn, 2, model.DocId, model.HearingDate,
-                                         model.CauseListType, model.DocDate, model.CourtCode);
+                var typeCode = model.CauseListType?.Trim();
+
+                // P_TYPE = code (R/A), P_TYPEL = text (Regular/Additional)
+                var typeText = string.Equals(typeCode, "R", StringComparison.OrdinalIgnoreCase)
+                    ? "Regular"
+                    : "Additional";
+
+                using var cmd = BuildCmd(conn, 2, model.HearingDate, model.CourtCode,
+                                         model.DocDate, typeCode, typeText, model.UserName,
+                                         out var message);
                 cmd.Transaction = tx;
 
                 await cmd.ExecuteNonQueryAsync();
@@ -91,11 +100,12 @@ namespace GCMS.Repository
         }
 
         // ───────────────────────────────────────────────
-        // SP parameters (sab bhejna zaroori, DEFAULT nahi hai)
+        // SP parameters (P_RESULT aur P_MESSAGE OUT hain, dono actions me bhejne zaroori)
         // ───────────────────────────────────────────────
         private static OracleCommand BuildCmd(
-            OracleConnection conn, int action, string? docId, DateTime? hearingDate,
-            string? causeListType, DateTime? docDate, string? courtCode)
+            OracleConnection conn, int action, DateTime? hearingDate, string? courtCode,
+            DateTime? docDate, string? type, string? typeL, string? userName,
+            out OracleParameter message)
         {
             var cmd = new OracleCommand(Proc, conn)
             {
@@ -103,20 +113,22 @@ namespace GCMS.Repository
                 BindByName = true
             };
 
-            // "Auto" text hai, SP ise CASEDOCID me daalta hai, isliye NULL bhejo
-            var p1 = string.IsNullOrWhiteSpace(docId) || docId.Equals("Auto", StringComparison.OrdinalIgnoreCase)
-                ? (object)DBNull.Value
-                : docId.Trim();
+            object Str(string? v) => string.IsNullOrWhiteSpace(v) ? DBNull.Value : v.Trim();
 
-            cmd.Parameters.Add("p_action", OracleDbType.Int32).Value = action;
-            cmd.Parameters.Add("p1", OracleDbType.Varchar2).Value = p1;
-            cmd.Parameters.Add("hdate", OracleDbType.Date).Value = hearingDate?.Date ?? (object)DBNull.Value;
-            cmd.Parameters.Add("l_type", OracleDbType.Varchar2).Value =
-                string.IsNullOrWhiteSpace(causeListType) ? DBNull.Value : causeListType.Trim();
-            cmd.Parameters.Add("dcdt", OracleDbType.Date).Value = docDate?.Date ?? (object)DBNull.Value;
-            cmd.Parameters.Add("ccode", OracleDbType.Varchar2).Value =
-                string.IsNullOrWhiteSpace(courtCode) ? DBNull.Value : courtCode.Trim();
-            cmd.Parameters.Add("P_OUTPUT", OracleDbType.RefCursor).Direction = ParameterDirection.Output;
+            cmd.Parameters.Add("P_ACTION", OracleDbType.Int32).Value = action;
+            cmd.Parameters.Add("P_HEARING_DATE", OracleDbType.Date).Value = hearingDate?.Date ?? (object)DBNull.Value;
+            cmd.Parameters.Add("P_CCODE", OracleDbType.Varchar2).Value = Str(courtCode);
+
+            cmd.Parameters.Add("P_RESULT", OracleDbType.RefCursor).Direction = ParameterDirection.Output;
+
+            message = new OracleParameter("P_MESSAGE", OracleDbType.Varchar2, 4000)
+            { Direction = ParameterDirection.Output };
+            cmd.Parameters.Add(message);
+
+            cmd.Parameters.Add("P_DOCDT", OracleDbType.Date).Value = docDate?.Date ?? (object)DBNull.Value;
+            cmd.Parameters.Add("P_TYPE", OracleDbType.Varchar2).Value = Str(type);
+            cmd.Parameters.Add("P_TYPEL", OracleDbType.Varchar2).Value = Str(typeL);
+            cmd.Parameters.Add("P_USERNAME", OracleDbType.Varchar2).Value = Str(userName);
 
             return cmd;
         }

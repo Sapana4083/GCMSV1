@@ -34,6 +34,9 @@ namespace GCMS.Controllers
             try
             {
                 model.CourtCode = HttpContext.Session.GetString("CourtCode") ?? model.CourtCode;
+                model.UserName = HttpContext.Session.GetString("Username") ?? User.Identity?.Name ?? "SYSTEM";
+
+                await _service.GenerateCauseListAsync(model);
 
                 if (model.HearingDate.HasValue && model.HearingDate.Value.Date < DateTime.Today)
                 {

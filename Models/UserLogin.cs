@@ -20,4 +20,14 @@ public class UserLogin
     public long? DeptName { get; set; }
     public long? CourtTypeId { get; set; }
     public string? IsDefault { get; set; }
+
+    // Logged-in user (audit) — client se nahi, controller session se set karta hai
+    public string? LoggedInSsoId { get; set; }
+    public string? LoggedInUser { get; set; }
+}
+
+public class UserLookupItem
+{
+    public long Id { get; set; }
+    public string? Name { get; set; }
 }

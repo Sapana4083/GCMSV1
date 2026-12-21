@@ -16,17 +16,16 @@ namespace GCMS.Repository
             _connectionFactory = connectionFactory;
         }
 
+        // SP khud COMMIT/ROLLBACK TO SAVEPOINT karta hai, isliye C# transaction nahi
         public async Task<(long Id, string Status)> SaveAsync(UserLogin m)
         {
             using var conn = (OracleConnection)_connectionFactory.CreateConnection();
             conn.Open();
-            using var tx = conn.BeginTransaction();
 
             using var cmd = new OracleCommand("PROC_USER_LOGIN", conn)
             {
                 CommandType = CommandType.StoredProcedure,
-                BindByName = true,
-                Transaction = tx
+                BindByName = true
             };
 
             void P(string n, OracleDbType t, object? v) =>
@@ -58,21 +57,57 @@ namespace GCMS.Repository
             P("P_DEPTNAME", OracleDbType.Int64, m.DeptName);
             P("P_COURT_TYPEID", OracleDbType.Int64, m.CourtTypeId);
             P("P_ISDEFAULT", OracleDbType.Varchar2, m.IsDefault);
+            P("P_LOGGEDIN_SSOID", OracleDbType.Varchar2, m.LoggedInSsoId);
+            P("P_LOGGEDIN_USER", OracleDbType.Varchar2, m.LoggedInUser);
 
             try
             {
                 await cmd.ExecuteNonQueryAsync();
-                tx.Commit();
             }
             catch (OracleException ex)
             {
-                tx.Rollback();
                 throw new InvalidOperationException(ex.Message, ex);
             }
 
             long id = idParam.Value is OracleDecimal d && !d.IsNull ? d.ToInt64() : 0;
             string status = statusParam.Value?.ToString() ?? "";
             return (id, status);
+        }
+
+        // ── Dropdown lookups (table/column names apne schema ke hisaab se confirm karo) ──
+        public Task<List<UserLookupItem>> GetCourtTypesAsync() =>
+            GetLookupAsync(@"SELECT COURT_TYPE_MASTID, COURT_TYPE
+                             FROM COURT_TYPE_MAST
+                             WHERE NVL(CANCEL,'F') = 'F'
+                             ORDER BY COURT_TYPE");
+
+        public Task<List<UserLookupItem>> GetCourtOfficesAsync() =>
+            GetLookupAsync(@"SELECT COURT_NAME_MASTID, COURT_NAME
+                             FROM COURT_NAME_MAST
+                             WHERE NVL(CANCEL,'F') = 'F'
+                               AND NVL(INACTIVE,'F') = 'F'
+                             ORDER BY COURT_NAME");
+
+        private async Task<List<UserLookupItem>> GetLookupAsync(string sql)
+        {
+            var list = new List<UserLookupItem>();
+
+            using var conn = (OracleConnection)_connectionFactory.CreateConnection();
+            conn.Open();
+
+            using var cmd = (OracleCommand)conn.CreateCommand();
+            cmd.CommandText = sql;
+
+            using var r = await cmd.ExecuteReaderAsync();
+            while (await r.ReadAsync())
+            {
+                list.Add(new UserLookupItem
+                {
+                    Id = r[0] is OracleDecimal d ? d.ToInt64() : Convert.ToInt64(r[0]),
+                    Name = r[1]?.ToString()
+                });
+            }
+            return list;
         }
     }
 }

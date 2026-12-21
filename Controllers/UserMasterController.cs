@@ -12,13 +12,14 @@ namespace GCMS.Controllers
 
         private readonly IUserLoginService _serviceUserLogin;
 
-
+        private readonly IRcsatDepartmentService _rcsatDeptService;
 
         public UserMasterController(
             IRoleService roleService,
             IMenuService menuService,
             IRoleMenuMappingService roleMenuService,
-            IUserLoginService serviceUserLogin
+            IUserLoginService serviceUserLogin,
+             IRcsatDepartmentService rcsatDeptService
             )
 
 
@@ -27,6 +28,7 @@ namespace GCMS.Controllers
             _menuService = menuService;
             _roleMenuService = roleMenuService;
             _serviceUserLogin = serviceUserLogin;
+            _rcsatDeptService = rcsatDeptService;
         }
 
         //public IActionResult UserLogin()
@@ -35,7 +37,25 @@ namespace GCMS.Controllers
         //}
 
         [HttpGet]
-        public IActionResult UserLogin() => View();
+        public async Task<IActionResult> UserLogin()
+        {
+            var roles = await _roleService.GetAllAsync(1, 9999999) ?? new List<RoleMaster>();
+            var depts = await _rcsatDeptService.GetDepartmentNameListAsync();
+
+            // Role ki value text hai (AXUSERGROUP); RoleName property apne RoleMaster se match karo
+            ViewBag.Roles = roles
+                .Select(r => new UserLookupItem { Id = r.RoleId, Name = r.RoleName })
+                .ToList();
+
+            ViewBag.Departments = depts
+                .Select(d => new UserLookupItem { Id = d.CmRcsatDeptId, Name = d.DepEngHi })
+                .ToList();
+
+            ViewBag.CourtTypes = await _serviceUserLogin.GetCourtTypesAsync();
+            ViewBag.CourtOffices = await _serviceUserLogin.GetCourtOfficesAsync();
+
+            return View();
+        }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -54,6 +74,13 @@ namespace GCMS.Controllers
 
                 if (string.IsNullOrWhiteSpace(model.UserGroup) || model.StartDate == null)
                     return Json(new { success = false, message = "Role and Assigned From are required." });
+
+                if (model.DeptName == null || model.CourtTypeId == null || model.CourtName == null)
+                    return Json(new { success = false, message = "Department, Court Type and Court Office are required." });
+
+                // Audit ke liye logged-in user (client se nahi, session se)
+                model.LoggedInUser = HttpContext.Session.GetString("Username") ?? User.Identity?.Name;
+                model.LoggedInSsoId = HttpContext.Session.GetString("SsoId");
 
                 var (id, status) = await _serviceUserLogin.SaveAsync(model);
                 return Json(new { success = true, axUsersId = id, message = status });

@@ -10,6 +10,12 @@ namespace GCMS.Repository
 {
     public class HearingCauseListRepository : IHearingCauseListRepository
     {
+        private const string Proc = "PROC_RCSAT_MULT_HER";
+
+        // SP ka default 'No' hai, isliye Yes/No likhte hain. Y/N chahiye to yaha badlo.
+        private const string FlagYes = "Yes";
+        private const string FlagNo = "No";
+
         private readonly ApplicationDbContext _context;
 
         public HearingCauseListRepository(ApplicationDbContext context)
@@ -18,9 +24,8 @@ namespace GCMS.Repository
         }
 
         // ============================================================
-        // GET ROWS
+        // GET ROWS — SP ACTION 4 (all + search), phir C# me exact filter
         // ============================================================
-
         public async Task<List<HearingCauseListRowViewModel>> GetRowsAsync(
             DateTime hearingDate,
             string benchTypeId,
@@ -31,81 +36,17 @@ namespace GCMS.Repository
             var rows = new List<HearingCauseListRowViewModel>();
 
             var conn = (OracleConnection)_context.Database.GetDbConnection();
-
             if (conn.State != ConnectionState.Open)
-            {
                 await conn.OpenAsync();
-            }
 
-            using var cmd = CreateCommand(conn);
+            using var cmd = BuildCmd(conn, 4, out _, out _);
 
-            // --------------------------------------------------------
-            // PROCEDURE PARAMETERS
-            // --------------------------------------------------------
-
-            cmd.Parameters.Add("p_action", OracleDbType.Varchar2)
-                .Value = "GET";
-
-            cmd.Parameters.Add("p_tcsat_mult_herid", OracleDbType.Decimal)
-                .Direction = ParameterDirection.InputOutput;
-            cmd.Parameters["p_tcsat_mult_herid"].Value = DBNull.Value;
-
-            cmd.Parameters.Add("p_cause_listid", OracleDbType.Decimal)
-                .Direction = ParameterDirection.InputOutput;
-            cmd.Parameters["p_cause_listid"].Value = DBNull.Value;
-
-            cmd.Parameters.Add("p_hdate", OracleDbType.Date)
-                .Value = hearingDate.Date;
-
-            cmd.Parameters.Add("p_bench_no", OracleDbType.Varchar2)
-                .Value = benchTypeId;
-
-            cmd.Parameters.Add("p_cl_type", OracleDbType.Varchar2)
-                .Value = causeListType;
-
-            cmd.Parameters.Add("p_court_code", OracleDbType.Varchar2)
-                .Value = string.IsNullOrWhiteSpace(courtCode)
-                    ? (object)DBNull.Value
-                    : courtCode;
-
-            cmd.Parameters.Add("p_createdby", OracleDbType.Varchar2)
-                .Value = string.IsNullOrWhiteSpace(createdBy)
-                    ? (object)DBNull.Value
-                    : createdBy;
-
-            cmd.Parameters.Add("p_case_regid", OracleDbType.Decimal)
-                .Value = DBNull.Value;
-
-            cmd.Parameters.Add("p_h_date", OracleDbType.Date)
-                .Value = DBNull.Value;
-
-            cmd.Parameters.Add("p_s_date", OracleDbType.Date)
-                .Value = DBNull.Value;
-
-            cmd.Parameters.Add("p_r_date", OracleDbType.Date)
-                .Value = DBNull.Value;
-
-            cmd.Parameters.Add("p_cdt", OracleDbType.Date)
-                .Value = DBNull.Value;
-
-            cmd.Parameters.Add("p_lsstay", OracleDbType.Varchar2)
-                .Value = DBNull.Value;
-
-            cmd.Parameters.Add("p_lsreply", OracleDbType.Varchar2)
-                .Value = DBNull.Value;
-
-            cmd.Parameters.Add("p_appellant_name", OracleDbType.Varchar2)
-                .Value = DBNull.Value;
-
-            cmd.Parameters.Add("p_advocate", OracleDbType.Varchar2)
-                .Value = DBNull.Value;
-
-            cmd.Parameters.Add("p_cursor", OracleDbType.RefCursor)
-                .Direction = ParameterDirection.Output;
-
-            // --------------------------------------------------------
-            // EXECUTE
-            // --------------------------------------------------------
+            // SQL me hi hearing date se rows kam karo (SP: TO_CHAR(HDATE,'DD-MM-YYYY') LIKE %text%)
+            cmd.Parameters.Add("P_SEARCH_TEXT", OracleDbType.Varchar2).Value =
+                hearingDate.ToString("dd-MM-yyyy");
+            cmd.Parameters.Add("P_ROW_CNT", OracleDbType.Int32).Value = 100000;
+            cmd.Parameters.Add("P_PAGE_NO", OracleDbType.Int32).Value = 1;
+            cmd.Parameters.Add("P_CURSOR", OracleDbType.RefCursor).Direction = ParameterDirection.Output;
 
             try
             {
@@ -113,366 +54,199 @@ namespace GCMS.Repository
 
                 while (await reader.ReadAsync())
                 {
+                    var headerDate = ToDate(reader["HDATE"]);
+                    var bench = reader["BENCH_NO"]?.ToString()?.Trim();
+                    var clType = reader["CL_TYPE"]?.ToString()?.Trim();
+                    var court = reader["COURT_CODE"]?.ToString()?.Trim();
+
+                    // Exact filter (search text LIKE hai, isliye yaha pakka karte hain)
+                    if (headerDate?.Date != hearingDate.Date) continue;
+                    if (!string.Equals(bench, benchTypeId?.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!ClTypeMatches(clType, causeListType)) continue;
+                    if (!string.IsNullOrWhiteSpace(courtCode) && courtCode != "0"
+                        && !string.Equals(court, courtCode.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+
                     rows.Add(new HearingCauseListRowViewModel
                     {
-                        // ==================================================
-                        // PRIMARY IDS
-                        // ==================================================
-
+                        // ── IDs ──
                         CauseListId = ToLong(reader["CAUSE_LISTID"]),
-
                         TcsatMultHerId = ToLong(reader["TCSAT_MULT_HERID"]),
-
                         CaseId = ToLong(reader["CASE_REGID"]),
 
-                        // ==================================================
-                        // CASE INFORMATION
-                        // ==================================================
+                        // ── Case ──
+                        SerialNo = ToInt(reader["CAUSE_LISTROW"]),
+                        CaseNumber = reader["CASE_NO"]?.ToString() ?? string.Empty,
+                        ParentCaseNumber = reader["LINKED_CASENO"]?.ToString(),
+                        Purpose = reader["PURPOSE"]?.ToString(),   // purpose ID (NUMBER)
 
-                        SerialNo = ToInt(reader["S_NO"]),
+                        // ── Hearing ──
+                        HearingDate = ToDate(reader["H_DATE"]),
+                        AppellantName = reader["APPELLANT_NAMEE"]?.ToString(),
+                        AdvocateName = reader["ADVOCATE"]?.ToString(),
+                        PrivateAdvocateName = reader["ADVOCATE"]?.ToString(),
 
-                        CaseNumber = reader["CASE_NUMBER"]?.ToString()
-                                     ?? string.Empty,
+                        // ── Stay / Reply / Purchase ──
+                        StayDate = ToDate(reader["S_DATE"]),
+                        ReplyDate = ToDate(reader["R_DATE"]),
+                        PurchaseDate = ToDate(reader["CDT"]),
+                        IsStay = IsYes(reader["LSSTAY"]),
+                        IsReply = IsYes(reader["LSREPLY"]),
 
-                        ParentCaseNumber = reader["PARENT_CASE"]?.ToString(),
-
-                        Purpose = reader["PURPOSE"]?.ToString(),
-
-                        // ==================================================
-                        // HEARING
-                        // ==================================================
-
-                        HearingDate = ToDate(reader["CHILD_HEARING_DATE"]),
-
-                        AppellantName = reader["APPELLANT_NAME"]?.ToString(),
-
-                        AdvocateName = reader["ADVOCATE_NAME"]?.ToString(),
-
-                        // ==================================================
-                        // ADVOCATE
-                        // ==================================================
-
-                        PrivateAdvocateName =
-                            reader["ADVOCATE_NAME"]?.ToString(),
-
-                        // ==================================================
-                        // STAY / REPLY / PURCHASE
-                        // ==================================================
-
-                        StayDate = ToDate(reader["STAY_DATE"]),
-
-                        ReplyDate = ToDate(reader["REPLY_DATE"]),
-
-                        PurchaseDate = ToDate(reader["PURCHASE_DATE"]),
-
-                        IsStay = string.Equals(
-                            reader["IT_STAY"]?.ToString(),
-                            "Y",
-                            StringComparison.OrdinalIgnoreCase),
-
-                        IsReply = string.Equals(
-                            reader["IT_REPLY"]?.ToString(),
-                            "Y",
-                            StringComparison.OrdinalIgnoreCase),
-
-                        // ==================================================
-                        // MULTIPLE HEARING
-                        // ==================================================
-
-                        MultipleHearingDate =
-                            ToDate(reader["HEARING_DATE"]),
-
-                        BenchNumber =
-                            reader["BENCH_NO"]?.ToString(),
-
-                        ClType =
-                            reader["CAUSE_LIST_TYPE"]?.ToString(),
-
-                        // ==================================================
-                        // OTHER
-                        // ==================================================
-
-                        LastUpdatedDate = null,
-
-                        CourtCode = null,
-
-                        Priority = null,
-
-                        ConnectedCaseNo = null,
-
-                        Name = null,
-
-                        Designation = null
+                        // ── Multiple hearing (header) ──
+                        MultipleHearingDate = headerDate,
+                        BenchNumber = bench,
+                        ClType = clType,
+                        CourtCode = court
                     });
                 }
-            }
-            catch (OracleException ex) when (ex.Number == 20004)
-            {
-                // No data found from procedure
-                return rows;
             }
             catch (OracleException ex)
             {
                 throw new InvalidOperationException(
-                    $"Error while getting hearing cause list: {ex.Message}",
-                    ex);
+                    $"Error while getting hearing cause list: {ex.Message}", ex);
             }
 
             return rows;
         }
 
-
         // ============================================================
-        // SAVE / UPDATE ROW
+        // UPDATE ROW — SP ACTION 2
         // ============================================================
-
         public async Task SaveRowAsync(
             SaveHearingCauseListRequest request,
             SaveHearingCauseListRowRequest row,
             string courtCode,
             string createdBy)
         {
-            // --------------------------------------------------------
-            // VALIDATION
-            // --------------------------------------------------------
-
             if (row.CauseListId == 0)
-            {
-                throw new InvalidOperationException(
-                    "Cause List ID is required to update this row.");
-            }
+                throw new InvalidOperationException("Cause List ID is required to update this row.");
 
             if (row.TcsatMultHerId == 0)
-            {
-                throw new InvalidOperationException(
-                    "TCSAT Mult Her ID is required to update this row.");
-            }
-
-            if (!request.HearingDate.HasValue)
-            {
-                throw new InvalidOperationException(
-                    "Hearing Date is required.");
-            }
-
-            // --------------------------------------------------------
-            // CONNECTION
-            // --------------------------------------------------------
+                throw new InvalidOperationException("TCSAT Mult Her ID is required to update this row.");
 
             var conn = (OracleConnection)_context.Database.GetDbConnection();
-
             if (conn.State != ConnectionState.Open)
-            {
                 await conn.OpenAsync();
-            }
 
-            using var cmd = CreateCommand(conn);
+            using var cmd = BuildCmd(conn, 2, out var herIdParam, out var causeIdParam);
 
-            // --------------------------------------------------------
-            // PROCEDURE PARAMETERS
-            // --------------------------------------------------------
+            herIdParam.Value = row.TcsatMultHerId;
+            causeIdParam.Value = row.CauseListId;
 
-            cmd.Parameters.Add("p_action", OracleDbType.Varchar2)
-                .Value = "UPDATE";
+            // Header values (HDATE/BENCH_NO/CL_TYPE/COURT_CODE) jaan-bujh kar NULL:
+            // SP NVL se purani value rakhta hai, warna dropdown ka "R" header me likh jaata.
 
-            cmd.Parameters.Add("p_tcsat_mult_herid", OracleDbType.Decimal)
-                .Direction = ParameterDirection.InputOutput;
-            cmd.Parameters["p_tcsat_mult_herid"].Value =
-                row.TcsatMultHerId;
+            cmd.Parameters.Add("P_CREATEDBY", OracleDbType.Varchar2).Value =
+                string.IsNullOrWhiteSpace(createdBy) ? DBNull.Value : createdBy;
 
-            cmd.Parameters.Add("p_cause_listid", OracleDbType.Decimal)
-                .Direction = ParameterDirection.InputOutput;
-            cmd.Parameters["p_cause_listid"].Value =
-                row.CauseListId;
+            cmd.Parameters.Add("P_CASE_REGID", OracleDbType.Decimal).Value =
+                row.CaseId == 0 ? DBNull.Value : row.CaseId;
 
-            cmd.Parameters.Add("p_hdate", OracleDbType.Date)
-                .Value = request.HearingDate.Value.Date;
+            cmd.Parameters.Add("P_H_DATE", OracleDbType.Date).Value =
+                row.HearingDate.HasValue ? row.HearingDate.Value : DBNull.Value;
 
-            cmd.Parameters.Add("p_bench_no", OracleDbType.Varchar2)
-                .Value = string.IsNullOrWhiteSpace(request.BenchNo)
-                    ? (object)DBNull.Value
-                    : request.BenchNo;
+            cmd.Parameters.Add("P_S_DATE", OracleDbType.Date).Value =
+                row.StayDate.HasValue ? row.StayDate.Value : DBNull.Value;
 
-            cmd.Parameters.Add("p_cl_type", OracleDbType.Varchar2)
-                .Value = string.IsNullOrWhiteSpace(request.CauseListType)
-                    ? "Regular"
-                    : request.CauseListType;
+            cmd.Parameters.Add("P_R_DATE", OracleDbType.Date).Value =
+                row.ReplyDate.HasValue ? row.ReplyDate.Value : DBNull.Value;
 
-            cmd.Parameters.Add("p_court_code", OracleDbType.Varchar2)
-                .Value = string.IsNullOrWhiteSpace(courtCode)
-                    ? (object)DBNull.Value
-                    : courtCode;
+            cmd.Parameters.Add("P_CDT", OracleDbType.Date).Value =
+                row.PurchaseDate.HasValue ? row.PurchaseDate.Value : DBNull.Value;
 
-            cmd.Parameters.Add("p_createdby", OracleDbType.Varchar2)
-                .Value = string.IsNullOrWhiteSpace(createdBy)
-                    ? (object)DBNull.Value
-                    : createdBy;
+            cmd.Parameters.Add("P_LSSTAY", OracleDbType.Varchar2).Value = row.IsStay ? FlagYes : FlagNo;
+            cmd.Parameters.Add("P_LSREPLY", OracleDbType.Varchar2).Value = row.IsReply ? FlagYes : FlagNo;
 
-            // --------------------------------------------------------
-            // CASE
-            // --------------------------------------------------------
+            // Appellant readonly hai, isliye NULL (SP purani value rakhta hai)
+            cmd.Parameters.Add("P_APPELLANT_NAME", OracleDbType.Varchar2).Value = DBNull.Value;
 
-            cmd.Parameters.Add("p_case_regid", OracleDbType.Decimal)
-                .Value = row.CaseId == 0
-                    ? (object)DBNull.Value
-                    : row.CaseId;
+            cmd.Parameters.Add("P_ADVOCATE", OracleDbType.Varchar2).Value =
+                string.IsNullOrWhiteSpace(row.PrivateAdvocateName) ? DBNull.Value : row.PrivateAdvocateName;
 
-            // --------------------------------------------------------
-            // HEARING DATE
-            // --------------------------------------------------------
-
-            cmd.Parameters.Add("p_h_date", OracleDbType.Date)
-                .Value = row.HearingDate.HasValue
-                    ? row.HearingDate.Value
-                    : (object)DBNull.Value;
-
-            // --------------------------------------------------------
-            // STAY
-            // --------------------------------------------------------
-
-            cmd.Parameters.Add("p_s_date", OracleDbType.Date)
-                .Value = row.StayDate.HasValue
-                    ? row.StayDate.Value
-                    : (object)DBNull.Value;
-
-            // --------------------------------------------------------
-            // REPLY
-            // --------------------------------------------------------
-
-            cmd.Parameters.Add("p_r_date", OracleDbType.Date)
-                .Value = row.ReplyDate.HasValue
-                    ? row.ReplyDate.Value
-                    : (object)DBNull.Value;
-
-            // --------------------------------------------------------
-            // PURCHASE
-            // --------------------------------------------------------
-
-            cmd.Parameters.Add("p_cdt", OracleDbType.Date)
-                .Value = row.PurchaseDate.HasValue
-                    ? row.PurchaseDate.Value
-                    : (object)DBNull.Value;
-
-            // --------------------------------------------------------
-            // STAY FLAG
-            // --------------------------------------------------------
-
-            cmd.Parameters.Add("p_lsstay", OracleDbType.Varchar2)
-                .Value = row.IsStay ? "Y" : "N";
-
-            // --------------------------------------------------------
-            // REPLY FLAG
-            // --------------------------------------------------------
-
-            cmd.Parameters.Add("p_lsreply", OracleDbType.Varchar2)
-                .Value = row.IsReply ? "Y" : "N";
-
-            // --------------------------------------------------------
-            // APPELLANT
-            //
-            // Readonly field, therefore don't change it.
-            // --------------------------------------------------------
-
-            cmd.Parameters.Add("p_appellant_name", OracleDbType.Varchar2)
-                .Value = DBNull.Value;
-
-            // --------------------------------------------------------
-            // PRIVATE ADVOCATE
-            //
-            // Your model uses PrivateAdvocateName.
-            // --------------------------------------------------------
-
-            cmd.Parameters.Add("p_advocate", OracleDbType.Varchar2)
-                .Value = string.IsNullOrWhiteSpace(
-                    row.PrivateAdvocateName)
-                    ? (object)DBNull.Value
-                    : row.PrivateAdvocateName;
-
-            // --------------------------------------------------------
-            // OUTPUT CURSOR
-            // --------------------------------------------------------
-
-            cmd.Parameters.Add("p_cursor", OracleDbType.RefCursor)
-                .Direction = ParameterDirection.Output;
-
-            // --------------------------------------------------------
-            // EXECUTE
-            // --------------------------------------------------------
+            cmd.Parameters.Add("P_CURSOR", OracleDbType.RefCursor).Direction = ParameterDirection.Output;
 
             try
             {
-                await cmd.ExecuteNonQueryAsync();
+                await cmd.ExecuteNonQueryAsync();   // SP khud COMMIT karta hai
             }
             catch (OracleException ex)
             {
                 throw new InvalidOperationException(
-                    $"Hearing cause list update failed: {ex.Message}",
-                    ex);
+                    $"Hearing cause list update failed: {ex.Message}", ex);
             }
         }
 
-
         // ============================================================
-        // CREATE COMMAND
+        // COMMAND — IN OUT ids pehle, baaki sab DEFAULT wale hain
         // ============================================================
-
-        private static OracleCommand CreateCommand(
-            OracleConnection conn)
+        private static OracleCommand BuildCmd(
+            OracleConnection conn, int input,
+            out OracleParameter herId, out OracleParameter causeId)
         {
-            return new OracleCommand(
-                "PROC_RCSAT_MULT_HER",
-                conn)
+            var cmd = new OracleCommand(Proc, conn)
             {
                 CommandType = CommandType.StoredProcedure,
                 BindByName = true
             };
+
+            cmd.Parameters.Add("P_INPUT", OracleDbType.Int32).Value = input;
+
+            herId = new OracleParameter("P_TCSAT_MULT_HERID", OracleDbType.Decimal)
+            { Direction = ParameterDirection.InputOutput, Value = DBNull.Value };
+            cmd.Parameters.Add(herId);
+
+            causeId = new OracleParameter("P_CAUSE_LISTID", OracleDbType.Decimal)
+            { Direction = ParameterDirection.InputOutput, Value = DBNull.Value };
+            cmd.Parameters.Add(causeId);
+
+            return cmd;
         }
 
+        // ============================================================
+        // HELPERS
+        // ============================================================
 
-        // ============================================================
-        // CONVERSION METHODS
-        // ============================================================
+        // Dropdown code (R/S/U) ya text (Regular/Supplimentry/Urgent) dono se match
+        private static bool ClTypeMatches(string? dbValue, string? selected)
+        {
+            if (string.IsNullOrWhiteSpace(selected)) return true;
+
+            string Norm(string? v)
+            {
+                var s = (v ?? "").Trim().ToUpperInvariant();
+                return s switch
+                {
+                    "R" or "REGULAR" => "REGULAR",
+                    "S" or "SUPPLIMENTRY" or "SUPPLEMENTARY" or "SUPPLEMENTRY" => "SUPPLIMENTRY",
+                    "U" or "URGENT" => "URGENT",
+                    _ => s
+                };
+            }
+
+            return Norm(dbValue) == Norm(selected);
+        }
+
+        private static bool IsYes(object value)
+        {
+            var s = value?.ToString()?.Trim().ToUpperInvariant();
+            return s is "Y" or "YES" or "T" or "TRUE" or "1";
+        }
 
         private static long ToLong(object value)
         {
-            if (value == null || value == DBNull.Value)
-                return 0;
-
-            if (value is OracleDecimal oracleDecimal)
-                return oracleDecimal.ToInt64();
-
-            return Convert.ToInt64(value);
+            if (value == null || value == DBNull.Value) return 0;
+            return value is OracleDecimal d ? d.ToInt64() : Convert.ToInt64(value);
         }
-
-
-        private static long? ToNullableLong(object value)
-        {
-            if (value == null || value == DBNull.Value)
-                return null;
-
-            if (value is OracleDecimal oracleDecimal)
-                return oracleDecimal.ToInt64();
-
-            return Convert.ToInt64(value);
-        }
-
 
         private static int ToInt(object value)
         {
-            if (value == null || value == DBNull.Value)
-                return 0;
-
-            if (value is OracleDecimal oracleDecimal)
-                return oracleDecimal.ToInt32();
-
-            return Convert.ToInt32(value);
+            if (value == null || value == DBNull.Value) return 0;
+            return value is OracleDecimal d ? d.ToInt32() : Convert.ToInt32(value);
         }
-
 
         private static DateTime? ToDate(object value)
         {
-            if (value == null || value == DBNull.Value)
-                return null;
-
+            if (value == null || value == DBNull.Value) return null;
             return Convert.ToDateTime(value);
         }
     }

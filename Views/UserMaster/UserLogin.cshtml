@@ -1,6 +1,26 @@
 ﻿@{
     ViewData["Title"] = "User Login";
+    var roles = ViewBag.Roles as List<GCMS.Models.UserLookupItem> ?? new();
+    var depts = ViewBag.Departments as List<GCMS.Models.UserLookupItem> ?? new();
+    var courtTypes = ViewBag.CourtTypes as List<GCMS.Models.UserLookupItem> ?? new();
+    var courtOffices = ViewBag.CourtOffices as List<GCMS.Models.UserLookupItem> ?? new();
 }
+
+<style>
+    .select2-container {
+        width: 100% !important;
+    }
+
+        .select2-container .select2-selection--single {
+            height: 31px !important;
+            display: flex;
+            align-items: center;
+        }
+
+    .select2-container--default .select2-selection--single .select2-selection__arrow {
+        height: 29px !important;
+    }
+</style>
 
 <div class="container-fluid bg-light rounded-4 shadow mt-3 py-4 px-3">
 
@@ -102,21 +122,22 @@
                             <td>1</td>
                             <td><input type="text" class="form-control form-control-sm" /></td>
                             <td>
-                                <select class="form-select form-select-sm">
-                                    <option selected disabled>Select an option</option>
-                                    <option>Admin</option>
-                                    <option>Clerk</option>
-                                    <option>Judge</option>
+                                <select class="form-select form-select-sm role-select">
+                                    <option value="">Select an option</option>
+                                    @foreach (var r in roles)
+                                    {
+                                        <option value="@r.Name">@r.Name</option>
+                                    }
                                 </select>
                             </td>
                             <td>
                                 <div class="input-group input-group-sm">
-                                    <input type="date" class="form-control" />
+                                    <input type="date" class="form-control assigned-from" />
                                 </div>
                             </td>
                             <td>
                                 <div class="input-group input-group-sm">
-                                    <input type="date" class="form-control" />
+                                    <input type="date" class="form-control assigned-to" />
                                 </div>
                             </td>
                         </tr>
@@ -157,11 +178,35 @@
                         <tr>
                             <td><input type="checkbox" /></td>
                             <td>1</td>
-                            <td><input type="text" class="form-control form-control-sm" /></td>
-                            <td><input type="text" class="form-control form-control-sm" /></td>
-                            <td><input type="text" class="form-control form-control-sm" /></td>
+                            <td>
+                                <select class="form-select form-select-sm court-dept">
+                                    <option value="">Select an option</option>
+                                    @foreach (var d in depts)
+                                    {
+                                        <option value="@d.Id">@d.Name</option>
+                                    }
+                                </select>
+                            </td>
+                            <td>
+                                <select class="form-select form-select-sm court-type">
+                                    <option value="">Select an option</option>
+                                    @foreach (var t in courtTypes)
+                                    {
+                                        <option value="@t.Id">@t.Name</option>
+                                    }
+                                </select>
+                            </td>
+                            <td>
+                                <select class="form-select form-select-sm court-office">
+                                    <option value="">Select an option</option>
+                                    @foreach (var o in courtOffices)
+                                    {
+                                        <option value="@o.Id">@o.Name</option>
+                                    }
+                                </select>
+                            </td>
                             <td class="text-center">
-                                <input type="checkbox" />
+                                <input type="checkbox" class="court-default" />
                             </td>
                         </tr>
                     </tbody>
@@ -192,140 +237,137 @@
 
 @section Scripts
 {
+    <script src="~/lib/select2/js/select2.min.js"></script>
+
     <script>
-        document.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                const input = document.getElementById(btn.dataset.togglePassword);
-                if (!input) return;
+        // @@ts-nocheck
 
-                const isHidden = input.type === 'text';
-                input.type = isHidden ? 'password' : 'text';
+        $(function() {
 
-                const icon = btn.querySelector('i');
-                icon.classList.toggle('bi-eye-slash', isHidden);
-                icon.classList.toggle('bi-eye', !isHidden);
-            });
-        });
+            var currentUserId = 0;
 
-        document.querySelectorAll('[data-action="add-row"]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                const tbody = btn.closest('.mt-3').querySelector('table tbody');
-                const templateRow = tbody.querySelector('tr');
-                const newRow = templateRow.cloneNode(true);
-                newRow.querySelectorAll('input').forEach(i => i.type === 'checkbox' ? i.checked = false : i.value = '');
-                newRow.querySelectorAll('select').forEach(s => s.selectedIndex = 0);
-                tbody.appendChild(newRow);
-
-                tbody.querySelectorAll('tr').forEach((row, i) => row.children[1].textContent = i + 1);
-            });
-        });
-         document.querySelectorAll('[data-action="delete-row"]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                const tbody = btn.closest('.mt-3').querySelector('table tbody');
-                const checkedRows = tbody.querySelectorAll('tr td:first-child input[type="checkbox"]:checked');
-
-                checkedRows.forEach(function (checkbox) {
-                    if (tbody.querySelectorAll('tr').length > 1) {
-                        checkbox.closest('tr').remove();
+            // ---------- Select2 ----------
+            function initSelects($scope) {
+                $scope.find('select').each(function() {
+                    if (!$(this).hasClass('select2-hidden-accessible')) {
+                        $(this).select2({ width: '100%', placeholder: 'Select an option' });
                     }
                 });
+            }
 
-                tbody.querySelectorAll('tr').forEach((row, i) => row.children[1].textContent = i + 1);
+            initSelects($(document.body));
+
+            // ---------- Password show/hide ----------
+            $('[data-toggle-password]').on('click', function() {
+                var $input = $('#' + $(this).data('toggle-password'));
+                var hide = $input.attr('type') === 'text';
+                $input.attr('type', hide ? 'password' : 'text');
+                $(this).find('i').toggleClass('bi-eye-slash', hide).toggleClass('bi-eye', !hide);
             });
-        });
 
-        let currentUserId = 0;
-
-        document.getElementById('btnSubmit').addEventListener('click', async () => {
-            const roleRow = document.querySelector('#userRolesBody tbody tr');
-            const courtRow = document.querySelector('#accessibleCourtsBody tbody tr');
-
-            if (!roleRow || !courtRow) {
-                alert('Please add the User Role and Accessible Court details.');
-                return;
+            // ---------- Grid add / delete row ----------
+            function renumber($tbody) {
+                $tbody.find('tr').each(function(i) {
+                    $(this).children().eq(1).text(i + 1);
+                });
             }
 
-            const num = v => v && v.trim() ? parseInt(v, 10) : null;
-            const roleSel = roleRow.querySelector('select');
-            const dates = roleRow.querySelectorAll('input[type="date"]');
-            const courtInputs = courtRow.querySelectorAll('input[type="text"]');
-            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+            $('[data-action="add-row"]').on('click', function() {
+                var $tbody = $(this).closest('.mt-3').find('table tbody');
+                var $tpl = $tbody.find('tr:first');
 
-            if (!roleSel || dates.length < 2 || courtInputs.length < 3) {
-                alert('The User Roles or Accessible Courts row is not configured correctly.');
-                return;
-            }
+                // Clone se pehle Select2 hatao, warna clone toot jaata hai
+                $tpl.find('select.select2-hidden-accessible').select2('destroy');
 
-            const payload = {
-                axUsersId: currentUserId,
-                userName: document.getElementById('userName').value.trim(),
-                password: document.getElementById('password').value,
-                email: document.getElementById('email').value.trim(),
-                userCat: document.getElementById('category').value,
-                memName: document.getElementById('name').value,
-                ssoId: document.getElementById('ssoId').value.trim(),
-                userGroup: roleSel.selectedIndex > 0 ? roleSel.value : null,
-                startDate: dates[0].value || null,
-                endDate: dates[1].value || null,
-                // Current view uses text inputs; replace these with ID-valued
-                // dropdowns when department/court master lists are available.
-                deptName: num(courtInputs[0].value),
-                courtTypeId: num(courtInputs[1].value),
-                courtName: num(courtInputs[2].value),
-                isDefault: courtRow.querySelector('td:last-child input[type="checkbox"]')?.checked ? 'T' : 'F'
-            };
+                var $row = $tpl.clone();
+                $row.find('input').each(function() {
+                    if (this.type === 'checkbox') this.checked = false; else this.value = '';
+                });
+                $row.find('select').val('');
 
-            if (!payload.userName) {
-                alert('User Name is required.');
-                return;
-            }
-            if (!payload.email) {
-                alert('E-Mail is required.');
-                return;
-            }
-            if (currentUserId === 0 && !payload.password.trim()) {
-                alert('Password is required.');
-                return;
-            }
-            if (!payload.userGroup || !payload.startDate) {
-                alert('Role and Assigned From are required.');
-                return;
-            }
-            if (!token) {
-                alert('Anti-forgery token was not found. Please refresh the page.');
-                return;
-            }
+                $tbody.append($row);
+                initSelects($tpl);
+                initSelects($row);
+                renumber($tbody);
+            });
 
-            const submitButton = document.getElementById('btnSubmit');
-            submitButton.disabled = true;
+            $('[data-action="delete-row"]').on('click', function() {
+                var $tbody = $(this).closest('.mt-3').find('table tbody');
 
-            try {
-                const res = await fetch('/UserLogin/SaveUserLogin', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'RequestVerificationToken': token
-                    },
-                    body: JSON.stringify(payload)
+                $tbody.find('tr td:first-child input[type="checkbox"]:checked').each(function() {
+                    if ($tbody.find('tr').length > 1) $(this).closest('tr').remove();
                 });
 
-                if (!res.ok) {
-                    throw new Error('Request failed: ' + res.status);
-                }
+                renumber($tbody);
+            });
 
-                const r = await res.json();
-                alert(r.message || (r.success ? 'Saved successfully.' : 'Save failed.'));
-
-                if (r.success) {
-                    currentUserId = r.axUsersId;
-                }
-            } catch (error) {
-                console.error(error);
-                alert('Save failed due to a network or server error.');
-            } finally {
-                submitButton.disabled = false;
+            // ---------- Submit (SP ek call me ek role + ek court leta hai, pehli row) ----------
+            function num(v) {
+                v = (v || '').toString().trim();
+                return v ? parseInt(v, 10) : null;
             }
-        });
 
+            $('#btnSubmit').on('click', function() { debugger
+
+                var $roleRow = $('#userRolesBody tbody tr:first');
+                var $courtRow = $('#accessibleCourtsBody tbody tr:first');
+                var token = $('input[name="__RequestVerificationToken"]').val();
+
+                var startDate = $roleRow.find('.assigned-from').val();
+                var endDate = $roleRow.find('.assigned-to').val();
+
+               
+
+                var payload = {
+                    axUsersId: currentUserId,
+                    userName: $.trim($('#userName').val()),
+                    password: $('#password').val(),
+                    email: $.trim($('#email').val()),
+                    userCat: $('#category').val(),
+                    memName: $('#name').val(),
+                    ssoId: $.trim($('#ssoId').val()),
+
+                    userGroup: $roleRow.find('.role-select').val() || null,
+
+                    startDate: startDate || null,
+                    endDate: endDate || null,
+
+                    deptName: num($courtRow.find('.court-dept').val()),
+                    courtTypeId: num($courtRow.find('.court-type').val()),
+                    courtName: num($courtRow.find('.court-office').val()),
+                    isDefault: $courtRow.find('.court-default').is(':checked') ? 'T' : 'F'
+                };
+
+                if (!payload.userName) { alert('User Name is required.'); return; }
+                if (!payload.email) { alert('E-Mail is required.'); return; }
+                if (currentUserId === 0 && !$.trim(payload.password)) { alert('Password is required.'); return; }
+                if (!payload.userGroup || !payload.startDate) { alert('Role and Assigned From are required.'); return; }
+                if (!payload.deptName || !payload.courtTypeId || !payload.courtName) {
+                    alert('Department, Court Type and Court Office are required.');
+                    return;
+                }
+                if (!token) { alert('Anti-forgery token was not found. Please refresh the page.'); return; }
+
+                $('#btnSubmit').prop('disabled', true);
+
+                $.ajax({
+                    url: '/UserMaster/SaveUserLogin',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    headers: { RequestVerificationToken: token },
+                    data: JSON.stringify(payload),
+                    success: function(r) {
+                        alert(r.message || (r.success ? 'Saved successfully.' : 'Save failed.'));
+                        if (r.success) currentUserId = r.axUsersId;
+                    },
+                    error: function() {
+                        alert('Save failed due to a network or server error.');
+                    },
+                    complete: function() {
+                        $('#btnSubmit').prop('disabled', false);
+                    }
+                });
+            });
+        });
     </script>
 }

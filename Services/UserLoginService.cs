@@ -13,7 +13,8 @@ namespace GCMS.Services
             _repository = repository;
         }
 
-        public Task<(long Id, string Status)> SaveAsync(UserLogin model) =>
-            _repository.SaveAsync(model);
+        public Task<(long Id, string Status)> SaveAsync(UserLogin model) => _repository.SaveAsync(model);
+        public Task<List<UserLookupItem>> GetCourtTypesAsync() => _repository.GetCourtTypesAsync();
+        public Task<List<UserLookupItem>> GetCourtOfficesAsync() => _repository.GetCourtOfficesAsync();
     }
 }

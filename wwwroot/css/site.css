@@ -9,6 +9,54 @@
     box-sizing: border-box;
 }
 
+/* Card view: har row ek card */
+#tblCaseRegistration.card-view thead {
+    display: none;
+}
+
+#tblCaseRegistration.card-view,
+#tblCaseRegistration.card-view tbody {
+    display: block;
+    width: 100%;
+}
+
+    #tblCaseRegistration.card-view tbody {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        gap: 16px;
+    }
+
+        #tblCaseRegistration.card-view tbody tr {
+            display: block;
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,.08);
+            padding: 10px 14px;
+        }
+
+        #tblCaseRegistration.card-view tbody td {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            border: 0;
+            border-bottom: 1px dashed #e9ecef;
+            padding: 6px 0;
+            text-align: right;
+            background: transparent;
+        }
+
+            #tblCaseRegistration.card-view tbody td::before {
+                content: attr(data-label);
+                font-weight: 600;
+                color: #6c757d;
+                text-align: left;
+            }
+
+            #tblCaseRegistration.card-view tbody td:last-child {
+                border-bottom: 0;
+            }
+
 #alertContainer {
     margin-left: 20px;
     margin-right: 10px;

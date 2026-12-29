@@ -2,6 +2,8 @@
     ViewData["Title"] = "Case Registration List";
 }
 
+
+
 <div class="container-fluid bg-light rounded-4 m-auto shadow py-4 mt-3 px-3">
     @Html.AntiForgeryToken()
 
@@ -14,6 +16,9 @@
             <a href="@Url.Action("Index", "CaseRegistration")" class="btn btn-primary" title="Click to add new case.">
                 Add Case Registration
             </a>
+            <button type="button" class="btn btn-outline-primary" id="btnCardView" title="Toggle card view">
+                <i class="bi bi-grid-3x3-gap-fill"></i>
+            </button>
             <button type="button" class="btn btn-secondary" id="btnPrint" title="Click to print.">
                 <i class="bi bi-printer-fill"></i>
             </button>
@@ -186,12 +191,16 @@
         // ── Server-Side DataTable ──────────────────────
         $(document).ready(function () {
 
+            var COLS = ['S. No.', 'Case No', 'Institution Date', 'Case Type', 'Case Subject',
+                'Case Purpose', 'Hearing Date', 'Bench Type', 'Created By', 'Modified Date', 'Action'];
+
+
             $('#tblCaseRegistration').DataTable({
 
                 dom: 'lBfrtip',
                 processing: true,
                 serverSide: true,
-                responsive: true,
+                responsive: false,          // card view ke saath responsive plugin mat chalao
                 autoWidth: false,
                 pageLength: 10,
                 lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
@@ -199,6 +208,12 @@
                 searching: true,
                 ordering: false,
                 info: true,
+
+                createdRow: function (row) {
+                    $(row).find('td').each(function (i) {
+                        $(this).attr('data-label', COLS[i]);
+                    });
+                },
 
                 ajax: {
                     url: '/CaseRegistration/GetCaseRegistrationListData',
@@ -262,5 +277,18 @@
             a.download = 'CaseRegistrationList.xls';
             a.click();
         });
+
+        // Table <-> Card view (choice yaad rakhta hai)
+        function setCardView(on) {
+            $('#tblCaseRegistration').toggleClass('card-view', on);
+            $('#btnCardView').toggleClass('active', on);
+            try { localStorage.setItem('caseRegCardView', on ? '1' : '0'); } catch (e) { }
+        }
+
+        $('#btnCardView').on('click', function () {
+            setCardView(!$('#tblCaseRegistration').hasClass('card-view'));
+        });
+
+        try { setCardView(localStorage.getItem('caseRegCardView') === '1'); } catch (e) { }
     </script>
 }

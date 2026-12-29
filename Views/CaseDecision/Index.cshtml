@@ -65,7 +65,8 @@
 
         <div class="col-md-4 mb-3">
             <label class="form-label">Decision Date<span class="text-danger">*</span></label>
-            <input type="date" id="DecisionDate" class="form-control" />
+            <input type="date" id="DecisionDate" class="form-control"
+                   min="@DateTime.Today.ToString("yyyy-MM-dd")" />
             <span class="text-danger" id="errDecisionDate"></span>
         </div>
 
@@ -141,6 +142,8 @@
     <partial name="_ValidationScriptsPartial" />
 
     <script>
+        // @@ts-nocheck
+
         $(document).ready(function () {
 
             // ============================================
@@ -148,16 +151,16 @@
             // ============================================
 
             var memberOpts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
-                                            members.Select(m => new { value = m.Id, text = m.Name })
-                            ));
+                members.Select(m => new { value = m.Id, text = m.Name })
+            ));
 
             var prefill = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
-                                            ViewBag.Prefill as GCMS.Models.CaseDecisionInfo,
-                            new System.Text.Json.JsonSerializerOptions
-                            {
-                                            PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
-                            }
-                            ));
+                ViewBag.Prefill as GCMS.Models.CaseDecisionInfo,
+                new System.Text.Json.JsonSerializerOptions
+                {
+                    PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
+                }
+            ));
 
             var emptyOpt = '<option value="">Select an option</option>';
 
@@ -165,24 +168,14 @@
             // 2. COMMON HELPERS
             // ============================================
 
-            /**
-        * @@param {string} selector
-        * @@returns {string}
-        */
             function getVal(selector) {
                 var value = $(selector).val();
-
                 if (value == null) return '';
-
                 return Array.isArray(value) ? value.join(',') : String(value);
             }
 
-            /**
-             * @@param {any} value
-             * @@returns {string}
-             */
             function esc(value) {
-                return String(value ?? '')
+                return String(value == null ? '' : value)
                     .replace(/&/g, '&amp;')
                     .replace(/</g, '&lt;')
                     .replace(/>/g, '&gt;')
@@ -190,9 +183,22 @@
                     .replace(/'/g, '&#39;');
             }
 
-            /**
-             * @@param {JQuery} element
-             */
+            // Local date yyyy-MM-dd (toISOString UTC deta hai, India me din badal sakta hai)
+            function todayLocal() {
+                var d = new Date();
+                return d.getFullYear() + '-' +
+                    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+                    String(d.getDate()).padStart(2, '0');
+            }
+
+            function warn(message) {
+                GCMS.alert(message, 'warning');
+            }
+
+            function fail(message) {
+                GCMS.alert(message, 'error');
+            }
+
             function initSelect(element) {
                 if (element.length && !element.hasClass('select2-hidden-accessible')) {
                     element.select2({
@@ -203,46 +209,44 @@
                 }
             }
 
-            // ============================================
-            // 3. QUILL EDITOR
-            // ============================================
-
-            if (typeof window.Quill === 'undefined') {
-                console.error('Quill library is not loaded.');
-                alert('Quill editor library not found. Please check Quill CDN.');
-                return;
+            function clearErrors() {
+                $('#errCaseType, #errCaseNo, #errDecisionDate').text('');
             }
 
-            var quill = new window.Quill('#editor', {
-                theme: 'snow',
+            // ============================================
+            // 3. QUILL EDITOR (load na ho to baaki page chale)
+            // ============================================
 
-                modules: {
-                    toolbar: [
-                        ['bold', 'italic', 'underline', 'strike'],
-                        [{ script: 'sub' }, { script: 'super' }],
-                        [{ list: 'ordered' }, { list: 'bullet' }],
-                        [{ indent: '-1' }, { indent: '+1' }],
-                        [{ align: [] }],
-                        [{ font: [] }, { size: ['small', false, 'large', 'huge'] }],
-                        [{ color: [] }, { background: [] }],
-                        ['link', 'image', 'video'],
-                        ['clean']
-                    ],
+            var quill = null;
 
-                    history: {
-                        delay: 1000,
-                        maxStack: 100,
-                        userOnly: true
+            if (typeof window.Quill !== 'undefined') {
+
+                quill = new window.Quill('#editor', {
+                    theme: 'snow',
+                    modules: {
+                        toolbar: [
+                            ['bold', 'italic', 'underline', 'strike'],
+                            [{ script: 'sub' }, { script: 'super' }],
+                            [{ list: 'ordered' }, { list: 'bullet' }],
+                            [{ indent: '-1' }, { indent: '+1' }],
+                            [{ align: [] }],
+                            [{ font: [] }, { size: ['small', false, 'large', 'huge'] }],
+                            [{ color: [] }, { background: [] }],
+                            ['link', 'image', 'video'],
+                            ['clean']
+                        ],
+                        history: { delay: 1000, maxStack: 100, userOnly: true }
                     }
-                }
-            });
+                });
+
+            } else {
+                console.error('Quill library is not loaded.');
+                warn('Editor library not found. Decision content will not be saved.');
+            }
 
             function getContent() {
-                if (quill.getText().trim() === '') {
-                    return '';
-                }
-
-                return quill.root.innerHTML;
+                if (!quill) return '';
+                return quill.getText().trim() === '' ? '' : quill.root.innerHTML;
             }
 
             // ============================================
@@ -259,34 +263,24 @@
 
             function loadCaseNos(typeId, done) {
 
-                $('#CaseNo')
-                    .html(emptyOpt)
-                    .val('')
-                    .trigger('change.select2');
+                $('#CaseNo').html(emptyOpt).val('').trigger('change.select2');
 
                 if (!typeId) {
-                    if (typeof done === 'function') {
-                        done();
-                    }
+                    if (typeof done === 'function') done();
                     return;
                 }
 
                 $('#caseNoLoader').show();
                 $('#CaseNo').prop('disabled', true);
 
-                $.getJSON('/CaseDecision/GetCaseNos', {
-                    caseTypeId: typeId
-                })
+                $.getJSON('/CaseDecision/GetCaseNos', { caseTypeId: typeId })
                     .done(function (rows) {
 
                         var html = emptyOpt;
 
                         if (Array.isArray(rows)) {
-
                             $.each(rows, function (index, row) {
-
-                                html +=
-                                    '<option value="' + esc(row.value) +
+                                html += '<option value="' + esc(row.value) +
                                     '" data-regid="' + esc(row.caseRegId || '') +
                                     '">' + esc(row.text) + '</option>';
                             });
@@ -295,21 +289,13 @@
                         $('#CaseNo').html(html);
                     })
                     .fail(function (xhr) {
-
                         console.error(xhr.responseText);
-                        alert('Failed to load case numbers.');
+                        fail('Failed to load case numbers.');
                     })
                     .always(function () {
-
                         $('#caseNoLoader').hide();
-
-                        $('#CaseNo')
-                            .prop('disabled', false)
-                            .trigger('change.select2');
-
-                        if (typeof done === 'function') {
-                            done();
-                        }
+                        $('#CaseNo').prop('disabled', false).trigger('change.select2');
+                        if (typeof done === 'function') done();
                     });
             }
 
@@ -318,12 +304,8 @@
             // ============================================
 
             $('#CaseTypeId').on('change', function () {
-
                 $('#OriginalPurpose, #AppellantName, #MCaseNo').val('');
-
-                var typeId = getVal('#CaseTypeId');
-
-                loadCaseNos(typeId, null);
+                loadCaseNos(getVal('#CaseTypeId'), null);
             });
 
             // ============================================
@@ -335,32 +317,19 @@
                 $('#OriginalPurpose, #AppellantName').val('');
 
                 var caseNo = getVal('#CaseNo');
-
                 $('#MCaseNo').val(caseNo);
 
-                var regId = String(
-                    $('#CaseNo option:selected').attr('data-regid') || ''
-                );
+                var regId = String($('#CaseNo option:selected').attr('data-regid') || '');
 
-                if (!caseNo || !regId) {
-                    return;
-                }
+                if (!caseNo || !regId) return;
 
-                $.getJSON('/CaseDecision/GetCaseInfo', {
-                    caseRegId: regId
-                })
+                $.getJSON('/CaseDecision/GetCaseInfo', { caseRegId: regId })
                     .done(function (data) {
-
-                        if (!data) {
-                            return;
-                        }
-
+                        if (!data) return;
                         $('#AppellantName').val(data.appellantName || '');
-
                         $('#OriginalPurpose').val(data.originalPurpose || '');
                     })
                     .fail(function (xhr) {
-
                         console.error('Case information error:', xhr.responseText);
                     });
             });
@@ -370,13 +339,7 @@
             // ============================================
 
             $('#UploadFile').on('change', function () {
-
-                var input = this;
-
-                var file = input.files && input.files.length > 0
-                    ? input.files[0]
-                    : null;
-
+                var file = this.files && this.files.length > 0 ? this.files[0] : null;
                 $('#FileUploaded').val(file ? file.name : '');
             });
 
@@ -385,24 +348,16 @@
             // ============================================
 
             function memberOptions() {
-
                 var html = emptyOpt;
-
                 $.each(memberOpts, function (index, option) {
-
-                    html +=
-                        '<option value="' + esc(option.value) + '">' +
-                        esc(option.text) +
-                        '</option>';
+                    html += '<option value="' + esc(option.value) + '">' +
+                        esc(option.text) + '</option>';
                 });
-
                 return html;
             }
 
             function renumber() {
-
                 $('#memberRows tr').each(function (index) {
-
                     $(this).find('.row-sno').text(index + 1);
                 });
             }
@@ -413,222 +368,150 @@
                     '<tr>' +
                     '<td><input type="checkbox" class="row-check"></td>' +
                     '<td class="row-sno"></td>' +
-                    '<td>' +
-                    '<select class="row-member form-select">' +
-                    memberOptions() +
-                    '</select>' +
-                    '</td>' +
+                    '<td><select class="row-member form-select">' + memberOptions() + '</select></td>' +
                     '</tr>'
                 );
 
                 $('#memberRows').append(row);
-
                 initSelect(row.find('.row-member'));
-
                 renumber();
             }
 
-            // Add Member
             $('#btnAddRow').on('click', function (event) {
-
                 event.preventDefault();
 
                 var lastRow = $('#memberRows tr:last-child .row-member');
 
                 if (lastRow.length && !String(lastRow.val() || '')) {
-
-                    alert('Please select a member in the current row first.');
-
+                    warn('Please select a member in the current row first.');
                     return;
                 }
 
                 addMemberRow();
             });
 
-            // Delete Member
             $('#btnDeleteRow').on('click', function (event) {
-
                 event.preventDefault();
 
-                $('#memberRows .row-check:checked')
-                    .closest('tr')
-                    .remove();
+                $('#memberRows .row-check:checked').closest('tr').remove();
 
-                if ($('#memberRows tr').length === 0) {
-                    addMemberRow();
-                }
+                if ($('#memberRows tr').length === 0) addMemberRow();
 
                 $('#chkAll').prop('checked', false);
-
                 renumber();
             });
 
-            // Select All
             $('#chkAll').on('change', function () {
-
-                var checked = $(this).is(':checked');
-
-                $('#memberRows .row-check').prop('checked', checked);
+                $('#memberRows .row-check').prop('checked', $(this).is(':checked'));
             });
 
             // ============================================
-            // 10. FORM SUBMISSION
+            // 10. SUBMIT
             // ============================================
 
             $('#btnSubmit').on('click', function (event) {
 
                 event.preventDefault();
-
                 clearErrors();
 
                 var isValid = true;
 
-                // Validate Case Type
                 if (!getVal('#CaseTypeId')) {
-
                     $('#errCaseType').text('Case Type is required');
-
                     isValid = false;
                 }
 
-                // Validate Case Number
                 if (!getVal('#CaseNo')) {
-
                     $('#errCaseNo').text('Case No is required');
-
                     isValid = false;
                 }
 
-                // Validate Decision Date
-                if (!getVal('#DecisionDate')) {
+                // Decision Date: required + aaj ya future
+                var decisionDate = getVal('#DecisionDate');
 
+                if (!decisionDate) {
                     $('#errDecisionDate').text('Decision Date is required');
-
+                    isValid = false;
+                }
+                else if (decisionDate < todayLocal()) {
+                    $('#errDecisionDate').text('Decision Date cannot be a past date.');
                     isValid = false;
                 }
 
-                if (!isValid) {
-                    return;
-                }
+                if (!isValid) return;
 
-                // Collect Member IDs
+                // Member IDs
                 var memberIds = [];
 
                 $('.row-member').each(function () {
-
                     var value = String($(this).val() || '');
-
                     if (value) {
-
                         var id = Number(value);
-
-                        if (Number.isFinite(id) && id > 0) {
-                            memberIds.push(id);
-                        }
+                        if (Number.isFinite(id) && id > 0) memberIds.push(id);
                     }
                 });
 
-                // Create FormData
+                // FormData
                 var fd = new FormData();
 
                 fd.append('CaseTypeId', getVal('#CaseTypeId'));
-
-                fd.append(
-                    'CaseTypeName',
-                    $('#CaseTypeId option:selected').text()
-                );
-
+                fd.append('CaseTypeName', $('#CaseTypeId option:selected').text());
                 fd.append('CaseNo', getVal('#CaseNo'));
-
-                fd.append(
-                    'CaseRegId',
-                    String($('#CaseNo option:selected').attr('data-regid') || '')
-                );
-
+                fd.append('CaseRegId', String($('#CaseNo option:selected').attr('data-regid') || ''));
                 fd.append('AppellantName', getVal('#AppellantName'));
-
                 fd.append('OriginalPurpose', getVal('#OriginalPurpose'));
-
                 fd.append('DecisionPurposeId', getVal('#DecisionPurposeId'));
-
-                fd.append('DecisionDate', getVal('#DecisionDate'));
-
+                fd.append('DecisionDate', decisionDate);
                 fd.append('DecisionContent', getContent());
-
                 fd.append('DecisionSummary', getVal('#DecisionSummary'));
-
                 fd.append('membersJson', JSON.stringify(memberIds));
 
-                // File Upload
                 var uploadElement = document.getElementById('UploadFile');
 
-                if (uploadElement && uploadElement instanceof HTMLInputElement) {
-
-                    var file = uploadElement.files && uploadElement.files.length > 0
-                        ? uploadElement.files[0]
-                        : null;
-
-                    if (file) {
-                        fd.append('UploadFile', file, file.name);
-                    }
+                if (uploadElement && uploadElement.files && uploadElement.files.length > 0) {
+                    var file = uploadElement.files[0];
+                    fd.append('UploadFile', file, file.name);
                 }
 
-                // Anti Forgery Token
-                var token = String(
-                    $('input[name="__RequestVerificationToken"]').val() || ''
-                );
+                var token = String($('input[name="__RequestVerificationToken"]').val() || '');
 
                 if (!token) {
-
-                    alert('Security token not found. Please refresh the page.');
-
+                    fail('Security token not found. Please refresh the page.');
                     return;
                 }
 
-                // AJAX Submission
                 var submitButton = $('#btnSubmit');
-
                 submitButton.prop('disabled', true);
 
                 $.ajax({
-
                     url: '/CaseDecision/Save',
-
                     type: 'POST',
-
                     data: fd,
-
                     processData: false,
-
                     contentType: false,
-
-                    headers: {
-                        RequestVerificationToken: token
-                    },
+                    headers: { RequestVerificationToken: token },
 
                     success: function (response) {
-
-                        alert(response.message || 'Request completed.');
-
                         if (response.success) {
-                            resetForm();
+                            GCMS.alert(response.message || 'Saved successfully.', 'success', function () {
+                                resetForm();
+                            });
+                        } else {
+                            fail(response.message || 'Save failed.');
                         }
                     },
 
                     error: function (xhr) {
-
                         console.error('Save Error:', xhr.responseText);
 
-                        var message = xhr.responseJSON &&
-                            xhr.responseJSON.message
+                        var message = xhr.responseJSON && xhr.responseJSON.message
                             ? xhr.responseJSON.message
                             : 'Save failed due to a network or server error.';
 
-                        alert(message);
+                        fail(message);
                     },
 
                     complete: function () {
-
                         submitButton.prop('disabled', false);
                     }
                 });
@@ -640,92 +523,64 @@
 
             function resetForm() {
 
-                $('#CaseTypeId, #DecisionPurposeId')
-                    .val('')
-                    .trigger('change.select2');
+                $('#CaseTypeId, #DecisionPurposeId').val('').trigger('change.select2');
 
-                $('#CaseNo')
-                    .html(emptyOpt)
-                    .val('')
-                    .trigger('change.select2');
+                $('#CaseNo').html(emptyOpt).val('').trigger('change.select2');
 
                 $(
                     '#DecisionDate, #OriginalPurpose, #AppellantName,' +
                     '#FileUploaded, #MCaseNo, #DecisionSummary, #UploadFile'
                 ).val('');
 
-                quill.setText('');
+                if (quill) quill.setText('');
 
                 $('#memberRows').empty();
-
                 $('#chkAll').prop('checked', false);
 
                 addMemberRow();
-
                 clearErrors();
             }
 
             $('#btnNew').on('click', function (event) {
-
                 event.preventDefault();
-
                 resetForm();
             });
 
             // ============================================
-            // 12. PREFILL FROM PENDING DECISION
+            // 12. PREFILL (Pending Decision page se)
             // ============================================
 
             function applyPrefill() {
 
-                if (!prefill || !prefill.caseTypeId) {
-                    return;
-                }
+                if (!prefill || !prefill.caseTypeId) return;
 
                 var caseTypeId = String(prefill.caseTypeId);
 
-                $('#CaseTypeId')
-                    .val(caseTypeId)
-                    .trigger('change.select2');
+                $('#CaseTypeId').val(caseTypeId).trigger('change.select2');
 
                 loadCaseNos(caseTypeId, function () {
 
                     var prefillCaseNo = String(prefill.caseNo || '').trim();
-
                     var prefillRegId = String(prefill.caseRegId || '');
 
                     var target = $('#CaseNo option').filter(function () {
-
                         var option = $(this);
-
                         var optionValue = String(option.val() || '').trim();
-
-                        var optionRegId = String(
-                            option.attr('data-regid') || ''
-                        );
+                        var optionRegId = String(option.attr('data-regid') || '');
 
                         return (
-                            (prefillCaseNo !== '' &&
-                                optionValue === prefillCaseNo) ||
-                            (prefillRegId !== '' &&
-                                optionRegId === prefillRegId)
+                            (prefillCaseNo !== '' && optionValue === prefillCaseNo) ||
+                            (prefillRegId !== '' && optionRegId === prefillRegId)
                         );
-
                     }).first();
 
                     if (target.length) {
-
-                        $('#CaseNo')
-                            .val(String(target.val() || ''))
-                            .trigger('change.select2');
-
+                        $('#CaseNo').val(String(target.val() || '')).trigger('change.select2');
                         $('#CaseNo').trigger('change');
                     }
 
                     $('#AppellantName').val(prefill.appellantName || '');
-
                     $('#OriginalPurpose').val(prefill.originalPurpose || '');
-
                     $('#MCaseNo').val(prefill.caseNo || '');
                 });
             }
@@ -735,7 +590,6 @@
             // ============================================
 
             addMemberRow();
-
             applyPrefill();
 
         });

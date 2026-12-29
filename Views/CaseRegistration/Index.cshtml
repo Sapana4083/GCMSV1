@@ -199,7 +199,7 @@
                         <label asp-for="CaseNumber"></label>
                         <span class="required">*</span>
                         <input asp-for="CaseNumber"
-                               class="form-control"
+                               class="form-control" placeholder="XXXXX/XXXX"
                                readonly="@isEdit" />
 
                     </div>
@@ -279,7 +279,7 @@
 
                         <label asp-for="OldCaseNumber"></label>
 
-                        <input asp-for="OldCaseNumber"
+                        <input asp-for="OldCaseNumber" placeholder="XXXXX/XXXX"
                                class="form-control" />
 
                     </div>
@@ -885,7 +885,7 @@
                         }
 
                         function alertRequired(message) {
-                            showBootstrapAlert("danger", message);
+                            window.GCMS.alert(message, "warning");
                             return false;
                         }
 
@@ -1094,7 +1094,7 @@
 
 
                                     if (!isSuccess(response)) {
-                                        alert(getMessage(response));
+                                        GCMS.alert(getMessage(response), "error");
                                         return;
                                     }
 
@@ -1253,7 +1253,6 @@
 
                             e.preventDefault();
 
-
                             if (
                                 !validateStep1() ||
                                 !validateStep2() ||
@@ -1262,14 +1261,12 @@
                                 return;
                             }
 
-
                             var form = $("#frmCaseRegistration");
 
                             if (!form.length) {
-                                alert("Registration form not found.");
+                                GCMS.alert("Registration form not found.", "error");
                                 return;
-                            }
-
+                             }
 
                             $.ajax({
 
@@ -1283,26 +1280,25 @@
 
                                     if (isSuccess(response)) {
 
-                                        alert(getMessage(response));
-
-                                        window.location.href =
-                                            '@Url.Action("CaseRegistrationList", "CaseRegistration")';
+                                        // OK dabane ke baad hi redirect
+                                        GCMS.alert(getMessage(response), "success", function () {
+                                            window.location.href =
+                                                '@Url.Action("CaseRegistrationList", "CaseRegistration")';
+                                        });
 
                                     } else {
 
-                                        alert(getMessage(response));
+                                        GCMS.alert(getMessage(response), "error");
 
                                     }
 
                                 },
 
                                 error: function (xhr, status, error) {
+                                    console.error("AJAX Error:", status, error);
+                                    console.error("Response:", xhr.responseText);
 
-                                    console.error("Save Error:", status, error);
-                                    console.error(xhr.responseText);
-
-                                    alert("Server Error. Unable to save registration.");
-
+                                    GCMS.alert("Unable to load Respondent Advocates.", "error");
                                 }
 
                             });

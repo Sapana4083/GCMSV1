@@ -27,11 +27,11 @@ namespace GCMS.Repository
         // GET ROWS — SP ACTION 4 (all + search), phir C# me exact filter
         // ============================================================
         public async Task<List<HearingCauseListRowViewModel>> GetRowsAsync(
-            DateTime hearingDate,
-            string benchTypeId,
-            string causeListType,
-            string courtCode,
-            string createdBy)
+     DateTime hearingDate,
+     string benchTypeId,
+     string causeListType,
+     string courtCode,
+     string createdBy)
         {
             var rows = new List<HearingCauseListRowViewModel>();
 
@@ -41,9 +41,11 @@ namespace GCMS.Repository
 
             using var cmd = BuildCmd(conn, 4, out _, out _);
 
-            // SQL me hi hearing date se rows kam karo (SP: TO_CHAR(HDATE,'DD-MM-YYYY') LIKE %text%)
-            cmd.Parameters.Add("P_SEARCH_TEXT", OracleDbType.Varchar2).Value =
-                hearingDate.ToString("dd-MM-yyyy");
+            cmd.Parameters.Add("P_HDATE", OracleDbType.Date).Value = hearingDate.Date;
+            cmd.Parameters.Add("P_COURT_CODE", OracleDbType.Varchar2).Value = courtCode;
+            cmd.Parameters.Add("P_BENCH_NO", OracleDbType.Varchar2).Value = benchTypeId?.Trim();
+            cmd.Parameters.Add("P_CL_TYPE", OracleDbType.Varchar2).Value = ToClTypeText(causeListType);
+            cmd.Parameters.Add("P_SEARCH_TEXT", OracleDbType.Varchar2).Value = DBNull.Value;
             cmd.Parameters.Add("P_ROW_CNT", OracleDbType.Int32).Value = 100000;
             cmd.Parameters.Add("P_PAGE_NO", OracleDbType.Int32).Value = 1;
             cmd.Parameters.Add("P_CURSOR", OracleDbType.RefCursor).Direction = ParameterDirection.Output;
@@ -54,49 +56,25 @@ namespace GCMS.Repository
 
                 while (await reader.ReadAsync())
                 {
-                    var headerDate = ToDate(reader["HDATE"]);
-                    var bench = reader["BENCH_NO"]?.ToString()?.Trim();
-                    var clType = reader["CL_TYPE"]?.ToString()?.Trim();
-                    var court = reader["COURT_CODE"]?.ToString()?.Trim();
-
-                    // Exact filter (search text LIKE hai, isliye yaha pakka karte hain)
-                    if (headerDate?.Date != hearingDate.Date) continue;
-                    if (!string.Equals(bench, benchTypeId?.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
-                    if (!ClTypeMatches(clType, causeListType)) continue;
-                    if (!string.IsNullOrWhiteSpace(courtCode) && courtCode != "0"
-                        && !string.Equals(court, courtCode.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
-
                     rows.Add(new HearingCauseListRowViewModel
                     {
-                        // ── IDs ──
-                        CauseListId = ToLong(reader["CAUSE_LISTID"]),
-                        TcsatMultHerId = ToLong(reader["TCSAT_MULT_HERID"]),
-                        CaseId = ToLong(reader["CASE_REGID"]),
-
-                        // ── Case ──
-                        SerialNo = ToInt(reader["CAUSE_LISTROW"]),
+                        CaseId = ToLong(reader["TRN_RCSAT_CASEREGID"]),
+                        SerialNo = ToInt(reader["SNO"]),
                         CaseNumber = reader["CASE_NO"]?.ToString() ?? string.Empty,
-                        ParentCaseNumber = reader["LINKED_CASENO"]?.ToString(),
-                        Purpose = reader["PURPOSE"]?.ToString(),   // purpose ID (NUMBER)
+                        ParentCaseNumber = reader["LINKED_CASE"]?.ToString(),
+                        Purpose = reader["CASE_PURPOSE_ENG"]?.ToString(),
 
-                        // ── Hearing ──
-                        HearingDate = ToDate(reader["H_DATE"]),
+                        HearingDate = ToDate(reader["HEARING_DATE"]),
                         AppellantName = reader["APPELLANT_NAMEE"]?.ToString(),
-                        AdvocateName = reader["ADVOCATE"]?.ToString(),
-                        PrivateAdvocateName = reader["ADVOCATE"]?.ToString(),
+                        AdvocateName = reader["ADVNAME"]?.ToString(),
+                        PrivateAdvocateName = reader["ADVNAME"]?.ToString(),
 
-                        // ── Stay / Reply / Purchase ──
-                        StayDate = ToDate(reader["S_DATE"]),
-                        ReplyDate = ToDate(reader["R_DATE"]),
-                        PurchaseDate = ToDate(reader["CDT"]),
                         IsStay = IsYes(reader["LSSTAY"]),
                         IsReply = IsYes(reader["LSREPLY"]),
 
-                        // ── Multiple hearing (header) ──
-                        MultipleHearingDate = headerDate,
-                        BenchNumber = bench,
-                        ClType = clType,
-                        CourtCode = court
+                        MultipleHearingDate = hearingDate.Date,
+                        BenchNumber = benchTypeId,
+                        ClType = reader["CL_TYPE"]?.ToString()
                     });
                 }
             }
@@ -107,6 +85,19 @@ namespace GCMS.Repository
             }
 
             return rows;
+        }
+
+        // Dropdown code -> SP text
+        private static string ToClTypeText(string? v)
+        {
+            var s = (v ?? "").Trim().ToUpperInvariant();
+            return s switch
+            {
+                "R" or "REGULAR" => "Regular",
+                "A" or "ADDITIONAL" => "Additional",
+                "S" or "SUPPLIMENTRY" or "SUPPLEMENTARY" => "Supplimentry",
+                _ => v?.Trim() ?? ""
+            };
         }
 
         // ============================================================

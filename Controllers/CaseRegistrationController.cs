@@ -99,6 +99,105 @@ namespace GCMS.Controllers
         }
         #endregion
 
+        #region GetCaseDetails (view modal)
+        [HttpGet]
+        public async Task<JsonResult> GetCaseDetails(long id)
+        {
+            try
+            {
+                var vm = await _caseService.GetFullCaseByIdAsync(id);
+
+                if (vm == null)
+                    return Json(new { success = false, message = "Case not found." });
+
+                var courtCode = HttpContext.Session.GetString("CourtCode") ?? "0";
+
+                static Dictionary<long, string> Map<T>(IEnumerable<T>? items, Func<T, long> key, Func<T, string?> text)
+                {
+                    var d = new Dictionary<long, string>();
+                    if (items == null) return d;
+                    foreach (var i in items) d.TryAdd(key(i), text(i) ?? "");
+                    return d;
+                }
+
+                static string? Name(Dictionary<long, string> d, long? id) =>
+                    id.HasValue && d.TryGetValue(id.Value, out var n) ? n : null;
+
+                static string? Dt(DateTime? v) => v?.ToString("dd/MM/yyyy");
+
+                var depts = Map(await _RcsatDeptservice.GetDepartmentNameListAsync(), x => Convert.ToInt64(x.CmRcsatDeptId), x => x.DepEngHi);
+                var caseTypes = Map(await _CaseTypeservice.GetCaseTypeAsync(1, 1000), x => Convert.ToInt64(x.CaseTypeMastId), x => x.CaseType);
+                var subjects = Map(await _CaseSubjectService.GetCaseSubjectAsync(1, 1000), x => Convert.ToInt64(x.CaseSubjectId), x => x.SubjectEngHi);
+                var purposes = Map(await _CasePurposeService.GetCasePurposeAsync(1, 1000), x => Convert.ToInt64(x.CasePurposeMastId), x => x.CasePurposeEng);
+                var benches = Map(await _BenchTypeService.GetBenchDDL(1, 1000), x => Convert.ToInt64(x.BenchTypeMastId), x => x.BenchType);
+                var districts = Map(await _DistrictService.GetAllAsync(1, 1000), x => Convert.ToInt64(x.DistrictMastId), x => x.DistNameHinEng);
+                var designations = Map(await _DesignationService.GetAllAsync(1, 999999999), x => Convert.ToInt64(x.CmRcsatDesignTmpId), x => x.DesgEngHi);
+
+                // Advocates: appellant + private + respondent (department wise) ek hi map me
+                var advocates = new Dictionary<long, string>();
+                void AddAdv(IEnumerable<GCMS.Models.AdvocateMaster>? list)
+                {
+                    if (list == null) return;
+                    foreach (var a in list) advocates.TryAdd(Convert.ToInt64(a.MastRcsatAdvocateId), a.AdvEngHi ?? "");
+                }
+                AddAdv(await _AdvocateService.GetAdvocatesByCourtCodeAsync(courtCode));
+                AddAdv(await _AdvocateService.GetPrivateAdvocatesAsync());
+                if (vm.DepartmentId.HasValue)
+                    AddAdv(await _AdvocateService.GetRespondentAdvocatesAsync(courtCode, vm.DepartmentId.Value));
+
+                var parties = (vm.PrivateParties ?? new List<PrivatePartyRowViewModel>())
+                    .Where(p => !string.IsNullOrWhiteSpace(p.PartyName) || !string.IsNullOrWhiteSpace(p.Designation) || p.AdvocateId != null)
+                    .Select(p => new
+                    {
+                        name = p.PartyName,
+                        designation = p.Designation,
+                        advocate = Name(advocates, p.AdvocateId)
+                    })
+                    .ToList();
+
+                return Json(new
+                {
+                    success = true,
+                    data = new
+                    {
+                        caseNumber = vm.CaseNumber,
+                        institutionDate = Dt(vm.InstitutionDate),
+                        isImpugned = vm.IsImpungned ? "Yes" : "No",
+                        impugnedDate = Dt(vm.DateofImpugnedOrder),
+                        orderIssuedBy = Name(depts, vm.OrderIssuedById),
+                        oldCaseNumber = vm.OldCaseNumber,
+                        caseType = Name(caseTypes, vm.CaseTypeId),
+                        caseSubject = Name(subjects, vm.CaseSubjectId),
+                        casePurpose = Name(purposes, vm.CasePurposeId),
+                        hearingDate = Dt(vm.HearingDate),
+                        benchType = Name(benches, vm.BenchTypeId),
+                        linkedCase = vm.LinkedCaseNumber,
+
+                        appellantName = vm.AppellantName,
+                        designation = Name(designations, vm.DesignationId),
+                        district = Name(districts, vm.DistrictId),
+                        mobile = vm.MobileNumber,
+                        appellantAdvocate = Name(advocates, vm.AdvocateId),
+                        appellantAdvocateEmail = vm.AdvocateEmail,
+                        appellantAdvocateMobile = vm.AdvocateMobile,
+
+                        respondentDepartment = Name(depts, vm.DepartmentId),
+                        respondentAdvocate = Name(advocates, vm.RespondentAdvocateId),
+                        respondentAdvocateEmail = vm.RespondentAdvocateEmail,
+                        respondentAdvocateMobile = vm.RespondentAdvocateMobile,
+
+                        privateParties = parties
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error loading case details.");
+                return Json(new { success = false, message = "Unable to load case details." });
+            }
+        }
+        #endregion
+
         #region SaveFullCaseRegistration
         [HttpPost]
         public async Task<JsonResult> SaveFullCaseRegistration(CaseRegistrationWizardViewModel model)

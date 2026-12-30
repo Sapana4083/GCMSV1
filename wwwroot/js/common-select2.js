@@ -11,6 +11,14 @@
                 Array.prototype.some.call(this.classList, function (className) {
                     return className.indexOf('ql-') === 0;
                 });
+            var isFlatpickrControl = $select.closest('.flatpickr-calendar').length > 0;
+
+            if (isFlatpickrControl) {
+                if ($select.hasClass('select2-hidden-accessible')) {
+                    $select.select2('destroy');
+                }
+                return;
+            }
 
             if ($select.hasClass('select2-hidden-accessible') ||
                 $select.closest('.dataTables_length').length ||

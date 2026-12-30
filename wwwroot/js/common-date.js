@@ -194,6 +194,18 @@
                     return;
                 }
 
+                var fieldIdentity = [el.id, el.name, el.className].join(' ');
+                if (/hearing[\s_-]*date/i.test(fieldIdentity) && !el.disabled) {
+                    var now = new Date();
+                    var today = now.getFullYear() + '-' +
+                        pad(now.getMonth() + 1) + '-' +
+                        pad(now.getDate());
+
+                    if (!el.min || el.min < today) {
+                        el.min = today;
+                    }
+                }
+
 
                 // Flatpickr options
 
@@ -207,7 +219,9 @@
 
                     allowInput: el.getAttribute('data-allow-input') !== 'false',
 
-                    disableMobile: true
+                    disableMobile: true,
+
+                    monthSelectorType: 'dropdown'
 
                 };
 
@@ -239,7 +253,7 @@
 
                 if (fp && fp.altInput) {
 
-                    fp.altInput.classList.add('form-control');
+                    fp.altInput.classList.add('form-control', 'gcms-date-input');
 
                     fp.altInput.placeholder = 'DD/MM/YYYY';
 

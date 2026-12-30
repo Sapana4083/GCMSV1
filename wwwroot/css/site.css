@@ -151,6 +151,30 @@ select[readonly] {
     opacity: 1;
 }
 
+input.gcms-date-input[readonly],
+input.gcms-date-input:disabled {
+    background-color: #fff !important;
+}
+
+.flatpickr-calendar .flatpickr-current-month {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    white-space: nowrap;
+}
+
+.flatpickr-calendar .flatpickr-current-month .flatpickr-monthDropdown-months {
+    width: auto !important;
+    max-width: calc(100% - 7ch - 0.25rem);
+    flex: 0 0 auto;
+}
+
+.flatpickr-calendar .flatpickr-current-month .numInputWrapper {
+    width: 7ch !important;
+    flex: 0 0 7ch;
+}
+
 .dataTables_filter {
     margin-bottom: 0.75rem;
 }

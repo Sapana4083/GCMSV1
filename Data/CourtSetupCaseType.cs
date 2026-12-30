@@ -9,5 +9,6 @@ public class CourtSetupCaseType
 
     public long CaseType { get; set; }
 
-    public string TCourtCode { get; set; }
+    [Required]
+    public required string TCourtCode { get; set; }
 }

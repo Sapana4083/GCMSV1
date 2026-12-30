@@ -139,7 +139,6 @@
                     { extend: 'excelHtml5', title: 'VC Link' }
                 ]
             });
-            $('.dt-buttons').hide();
         });
 
         $("#btnPrint").click(function () { window.print(); });
@@ -168,7 +167,7 @@
             var id = $(this).data("id");
 
             $.get('/VcLink/GetVcLink', { id: id }, function (d) {
-                if (!d) { alert("No data returned from server"); return; }
+                if (!d) { GCMS.alert("No data returned from server"); return; }
 
                 $("#TrnRcsatVclinkId").val(d.trnRcsatVclinkId);
                 $("#HearingDate").val(d.hearingDate);
@@ -205,9 +204,9 @@
                 },
                 success: function (r) {
                     if (r.success) { vcLinkModal.hide(); location.reload(); }
-                    else { alert(r.message); }
+                    else { GCMS.alert(r.message); }
                 },
-                error: function () { alert("Save Failed"); }
+                error: function () { GCMS.alert("Save Failed"); }
             });
         });
     </script>

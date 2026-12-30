@@ -74,10 +74,6 @@
         </div>
     </div>
 
-    <div class="alert alert-warning" id="notFoundMsg" style="display:none;">
-        No existing record was found for this main case. Appellant details are required to save.
-    </div>
-
     <div class="d-flex justify-content-between align-items-center mt-3 mb-3 border-bottom border-3 pb-3">
         <h5 class="mb-0">Linked Cases</h5>
 
@@ -224,11 +220,11 @@
                 if (!res.ok) throw new Error('Request failed: ' + res.status);
                 const d = await res.json();
 
-                el('notFoundMsg').style.display = d.found ? 'none' : 'block';
                 el('linkedCasesBody').innerHTML = '';
 
                 if (!d.found) {
                     clearHeader();
+                    GCMS.alert('No existing record was found for this main case. Appellant details are required to save.', 'warning');
                     return;
                 }
 
@@ -246,7 +242,7 @@
                 (d.rows || []).forEach(r => addRow(r, true));
             } catch (e) {
                 console.error(e);
-                alert('Failed to load case details.');
+                GCMS.alert('Failed to load case details.');
             }
         }
 
@@ -261,13 +257,13 @@
         el('btnRefresh').addEventListener('click', () => loadMainCase(true));
 
         el('btnAddRow').addEventListener('click', () => {
-            if (!el('linkedCaseNo').value.trim()) { alert('Please enter the Linked Case (Main Case) first.'); return; }
+            if (!el('linkedCaseNo').value.trim()) { GCMS.alert('Please enter the Linked Case (Main Case) first.'); return; }
 
             const rows = document.querySelectorAll('#linkedCasesBody tr');
             if (rows.length) {
                 const last = rows[rows.length - 1];
                 if (!last.querySelector('.row-childCase').value.trim()) {
-                    alert('Please enter the Child Case for the current row first.');
+                    GCMS.alert('Please enter the Child Case for the current row first.');
                     return;
                 }
             }
@@ -291,7 +287,7 @@
                 if (tr.dataset.linkedId) { blocked = true; return; }
                 tr.remove();
             });
-            if (blocked) alert('Saved rows cannot be deleted (no delete action is available).');
+            if (blocked) GCMS.alert('Saved rows cannot be deleted (no delete action is available).');
             renumber();
         });
 
@@ -301,9 +297,9 @@
 
         el('btnSubmit').addEventListener('click', async () => {
             const mainCase = el('linkedCaseNo').value.trim();
-            if (!mainCase) { alert('Linked Case (Main Case) is required.'); return; }
-            if (!el('CaseTypeId').value) { alert('Please select a Case Type.'); return; }
-            if (!el('appellantName').value.trim()) { alert('Appellant details are required to save.'); return; }
+            if (!mainCase) { GCMS.alert('Linked Case (Main Case) is required.'); return; }
+            if (!el('CaseTypeId').value) { GCMS.alert('Please select a Case Type.'); return; }
+            if (!el('appellantName').value.trim()) { GCMS.alert('Appellant details are required to save.'); return; }
 
             const ctSel = el('CaseTypeId');
             const rows = [...document.querySelectorAll('#linkedCasesBody tr')].map(tr => {
@@ -347,11 +343,11 @@
                     body: JSON.stringify(payload)
                 });
                 const r = await res.json();
-                alert(r.message || (r.success ? 'Saved successfully.' : 'Save failed.'));
+                GCMS.alert(r.message || (r.success ? 'Saved successfully.' : 'Save failed.'));
                 if (r.success) { currentCaseUpdateId = r.caseUpdateId; loadMainCase(); }
             } catch (e) {
                 console.error(e);
-                alert('Save failed due to a network or server error.');
+                GCMS.alert('Save failed due to a network or server error.');
             } finally {
                 el('btnSubmit').disabled = false;
             }
@@ -361,7 +357,6 @@
             el('linkedCaseNo').value = '';
             el('CaseTypeId').value = '';
             el('linkedCasesBody').innerHTML = '';
-            el('notFoundMsg').style.display = 'none';
             clearHeader();
         });
     </script>

@@ -260,11 +260,6 @@
         @Html.AntiForgeryToken()
         <input asp-for="CaseRegId" type="hidden" />
 
-        @if (TempData["SuccessMessage"] != null)
-        {
-            <div class="alert alert-success mx-3 mt-3 mb-0">@TempData["SuccessMessage"]</div>
-        }
-
         <div asp-validation-summary="ModelOnly" class="mx-3 mt-2"></div>
 
       

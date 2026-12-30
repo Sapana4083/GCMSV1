@@ -14,10 +14,11 @@ namespace GCMS.Repository.Implementations
 
         public RcsatCaseUpdateRepository(IConfiguration configuration)
         {
-            _connectionString = configuration.GetConnectionString("RcsatOracle");
+            _connectionString = configuration.GetConnectionString("RcsatOracle")
+                ?? throw new InvalidOperationException("Connection string 'RcsatOracle' is not configured.");
         }
 
-        public async Task<RcsatCaseUpdateViewModel> GetByLinkCaseAsync(string linkCase, string casetype, string court_code)
+        public async Task<RcsatCaseUpdateViewModel?> GetByLinkCaseAsync(string linkCase, string casetype, string court_code)
         {
            
             const string sql = @"
@@ -410,8 +411,12 @@ and A.court_code= :court_code
             cmd.Parameters.Add(new OracleParameter("caseNo", row.CaseNo ?? (object)DBNull.Value));
             cmd.Parameters.Add(new OracleParameter("calCase", row.CalCase ?? (object)DBNull.Value));
             cmd.Parameters.Add(new OracleParameter("mainCase", row.MainCase ?? (object)DBNull.Value));
-            cmd.Parameters.Add(new OracleParameter("insdt", (object)row.InstitutionDate ?? DBNull.Value));
-            cmd.Parameters.Add(new OracleParameter("hdt", (object)row.HearingDate ?? DBNull.Value));
+            cmd.Parameters.Add(new OracleParameter("insdt", row.InstitutionDate.HasValue
+                ? (object)row.InstitutionDate.Value
+                : DBNull.Value));
+            cmd.Parameters.Add(new OracleParameter("hdt", row.HearingDate.HasValue
+                ? (object)row.HearingDate.Value
+                : DBNull.Value));
             cmd.Parameters.Add(new OracleParameter("appName", row.AppellantName ?? (object)DBNull.Value));
             cmd.Parameters.Add(new OracleParameter("respName", row.RespondentName ?? (object)DBNull.Value));
             cmd.Parameters.Add(new OracleParameter("ctype", row.CType ?? (object)DBNull.Value));

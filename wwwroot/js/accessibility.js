@@ -1,6 +1,23 @@
 ﻿document.addEventListener('DOMContentLoaded', function () {
 
     const html = document.documentElement;
+    const accessibilityBar = document.querySelector('.accessibility-bar');
+
+    if (accessibilityBar) {
+        const syncHeaderOffset = () => {
+            html.style.setProperty(
+                '--accessibility-bar-height',
+                `${accessibilityBar.offsetHeight}px`
+            );
+        };
+
+        syncHeaderOffset();
+        if ('ResizeObserver' in window) {
+            new ResizeObserver(syncHeaderOffset).observe(accessibilityBar);
+        } else {
+            window.addEventListener('resize', syncHeaderOffset);
+        }
+    }
 
     const KEY_FONT = 'gcms_fontsize';
     const KEY_CONTRAST = 'gcms_contrast';

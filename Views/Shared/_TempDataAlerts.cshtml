@@ -1,0 +1,29 @@
+@{
+    var alerts = new List<object>();
+
+    foreach (var key in TempData.Keys.ToArray())
+    {
+        var message = TempData[key]?.ToString();
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            continue;
+        }
+
+        var type = key.Contains("Error", StringComparison.OrdinalIgnoreCase)
+            ? "error"
+            : key.Contains("Success", StringComparison.OrdinalIgnoreCase)
+                ? "success"
+                : key.Contains("Warning", StringComparison.OrdinalIgnoreCase)
+                    ? "warning"
+                    : "info";
+
+        alerts.Add(new { message, type });
+    }
+}
+
+@if (alerts.Count > 0)
+{
+    <script>
+        window.GCMS.alertMessages(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(alerts)));
+    </script>
+}

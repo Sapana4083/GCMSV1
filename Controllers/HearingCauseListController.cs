@@ -49,6 +49,13 @@ namespace GCMS.Controllers
                 return Json(new { success = false, message = "Hearing date and bench no are required." });
             }
 
+            var today = DateTime.Today;
+            if (request.HearingDate.Value.Date < today ||
+                request.Rows.Any(row => row.HearingDate.HasValue && row.HearingDate.Value.Date < today))
+            {
+                return Json(new { success = false, message = "Past hearing dates are not allowed." });
+            }
+
             try
             {
                 await _service.SaveRowsAsync(request, GetCourtCode(), GetUserName());

@@ -205,7 +205,7 @@
 
                     altFormat: DISPLAY_FORMAT,
 
-                    allowInput: true,
+                    allowInput: el.getAttribute('data-allow-input') !== 'false',
 
                     disableMobile: true
 
@@ -245,7 +245,8 @@
 
                     fp.altInput.disabled = el.disabled;
 
-                    fp.altInput.readOnly = el.readOnly;
+                    fp.altInput.readOnly =
+                        el.readOnly || el.getAttribute('data-allow-input') === 'false';
 
                 }
 
@@ -302,7 +303,9 @@
 
                 var originalVal = $.fn.val;
 
-
+                /**
+                 * @param {string|number|string[]|null|undefined|((this: HTMLElement, index: number, currentValue: string) => string|number|string[]|null|undefined)} [v]
+                 */
                 $.fn.val = function (v) {
 
 
@@ -410,7 +413,8 @@
 
                         altInput.disabled = target.disabled;
 
-                        altInput.readOnly = target.readOnly;
+                        altInput.readOnly =
+                            target.readOnly || target.getAttribute('data-allow-input') === 'false';
 
                     }
 

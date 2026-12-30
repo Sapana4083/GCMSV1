@@ -124,7 +124,6 @@
                     { extend: 'excelHtml5', title: 'Cases Pending For Decision' }
                 ]
             });
-            $('.dt-buttons').hide();
         }
 
         el('btnSearch').addEventListener('click', async () => {
@@ -162,7 +161,7 @@
                 initTable();
             } catch (e) {
                 console.error(e);
-                alert('Unable to fetch data.');
+                GCMS.alert('Unable to fetch data.');
             }
         });
 

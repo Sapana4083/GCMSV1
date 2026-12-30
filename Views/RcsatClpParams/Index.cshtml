@@ -107,7 +107,6 @@
                     { extend: 'excelHtml5', title: 'RCSAT Cases In Cause List' }
                 ]
             });
-            $('.dt-buttons').hide();
         }
 
         $("#btnSearch").click(function () {
@@ -137,7 +136,7 @@
                 $("#clpRows").html(r.data.map(buildRow).join(""));
                 initDataTable();
             }).fail(function () {
-                alert("Unable to fetch data.");
+                GCMS.alert("Unable to fetch data.");
             });
         });
 

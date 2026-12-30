@@ -11,7 +11,7 @@ namespace GCMS.Helpers
 
         public static long GetCaseId(HttpContext context)
         {
-            string value = context.Session.GetString("CaseId");
+            string? value = context.Session.GetString("CaseId");
 
             if (string.IsNullOrEmpty(value))
                 return 0;

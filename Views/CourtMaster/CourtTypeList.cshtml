@@ -328,7 +328,6 @@
 
             });
 
-            $('.dt-buttons').hide();
 
         });
 
@@ -432,7 +431,7 @@
 
                     if (!data) {
 
-                        alert("No data returned.");
+                        GCMS.alert("No data returned.");
 
                         return;
 
@@ -580,7 +579,7 @@
                     }
                     else {
 
-                        alert(r.message);
+                        GCMS.alert(r.message);
 
                     }
 
@@ -588,7 +587,7 @@
 
                 error: function() {
 
-                    alert("Save Failed");
+                    GCMS.alert("Save Failed");
 
                 }
 
@@ -600,43 +599,23 @@
         //─────────────────────────────────────────────
         // Delete
         //─────────────────────────────────────────────
-
         $(document).on("click", ".delete", function() {
-
-            if (!confirm("Are you sure want to delete?"))
-
-                return;
-
             var id = $(this).data("id");
 
-            $.ajax({
-
-                url: '/CourtMaster/DeleteCourtType',
-
-                type: 'POST',
-
-                data: {
-
-                    id: id
-
-                },
-
-                success: function(r) {
-
-                    if (r.success) {
-
-                        location.reload();
-
+            GCMS.confirm("Are you sure want to delete?", function() {
+                $.ajax({
+                    url: '/CourtMaster/DeleteCourtType',
+                    type: 'POST',
+                    data: { id: id },
+                    success: function(r) {
+                        if (r.success) {
+                            location.reload();
+                        }
+                    },
+                    error: function() {
+                        GCMS.alert("Delete Failed");
                     }
-
-                },
-
-                error: function() {
-
-                    alert("Delete Failed");
-
-                }
-
+                });
             });
 
         });

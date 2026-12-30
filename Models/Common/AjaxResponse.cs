@@ -4,10 +4,10 @@
     {
         public bool Success { get; set; }
 
-        public string Message { get; set; }
+        public required string Message { get; set; }
 
         public long CaseId { get; set; }
 
-        public object Data { get; set; }
+        public object? Data { get; set; }
     }
 }

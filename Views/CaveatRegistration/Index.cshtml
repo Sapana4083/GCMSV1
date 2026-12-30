@@ -171,11 +171,11 @@
                     body: JSON.stringify(payload)
                 });
                 const r = await res.json();
-                alert(r.message);
+                GCMS.alert(r.message);
                 if (r.success) resetForm();
             } catch (e) {
                 console.error(e);
-                alert('Save failed due to a network or server error.');
+                GCMS.alert('Save failed due to a network or server error.');
             } finally {
                 el('btnSubmit').disabled = false;
             }

@@ -2,7 +2,7 @@
 {
     public class CourtDashboardViewModel
     {
-        public string CourtName { get; set; }
+        public required string CourtName { get; set; }
         public int RegisteredCases { get; set; }
         public int Decided { get; set; }
         public int PendingCases { get; set; }

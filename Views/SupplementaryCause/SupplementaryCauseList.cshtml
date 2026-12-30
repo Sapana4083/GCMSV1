@@ -7,23 +7,7 @@
     var purposes = ViewBag.CasePurposeList as List<GCMS.Models.CasePurposeMaster>;
 }
 
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" /> 
 <style>
-    .select2-container .select2-selection--single {
-        height: 38px !important;
-        display: flex;
-        align-items: center;
-    }
-
-    .select2-container--default .select2-selection--single .select2-selection__rendered {
-        line-height: 1.5 !important;
-        padding-left: 12px;
-    }
-
-    .select2-container--default .select2-selection--single .select2-selection__arrow {
-        height: 36px !important;
-    }
-
     .caseno-loader {
         display: none;
         font-size: 13px;
@@ -177,8 +161,6 @@
 </div>
 
 @section Scripts {
-     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script> 
-
     <script>
         $(document).ready(function () {
             $('#tblSupplementary').DataTable({
@@ -196,7 +178,6 @@
                     { extend: 'excelHtml5', title: 'Supplementary Cause List' }
                 ]
             });
-            $('.dt-buttons').hide();
         });
 
         $("#btnPrint").click(function () { window.print(); });
@@ -210,19 +191,6 @@
         });
 
         var supModal = new bootstrap.Modal(document.getElementById('supModal'));
-
-        // ── Select2 init (modal ke andar, dropdownParent zaroori hai) ──
-        function initSelect2() {
-            $("#CaseTypeId, #CaseNo, #PurposeId").select2({
-                dropdownParent: $("#supModal"),
-                width: '100%',
-                placeholder: 'Select an option'
-            });
-        }
-
-        $("#supModal").on("shown.bs.modal", function () {
-            initSelect2();
-        });
 
         function clearErrors() {
             $("#errHearingDate, #errCaseTypeId, #errCaseNo, #errPurposeId").text('');
@@ -290,7 +258,7 @@
             var id = $(this).data("id");
 
             $.get('/SupplementaryCause/GetSupplementary', { id: id }, function (d) {
-                if (!d) { alert("No data returned from server"); return; }
+                if (!d) { GCMS.alert("No data returned from server"); return; }
 
                 $("#SupplyCauseListId").val(d.supplyCauseListId);
                 $("#TblSupltyCauseId").val(d.tblSupltyCauseId);
@@ -342,9 +310,9 @@
                 },
                 success: function (r) {
                     if (r.success) { supModal.hide(); location.reload(); }
-                    else { alert(r.message); }
+                    else { GCMS.alert(r.message); }
                 },
-                error: function () { alert("Save Failed"); }
+                error: function () { GCMS.alert("Save Failed"); }
             });
         });
     </script>

@@ -203,7 +203,7 @@
 
                     error: function() {
 
-                        alert("Unable to load permissions.");
+                        GCMS.alert("Unable to load permissions.");
 
                     }
 
@@ -223,7 +223,7 @@
 
                 if (roleId == "") {
 
-                    alert("Please Select Role");
+                    GCMS.alert("Please Select Role");
 
                     return;
 
@@ -269,12 +269,12 @@
 
                         if (response.success) {
 
-                            alert(response.message);
+                            GCMS.alert(response.message);
 
                         }
                         else {
 
-                            alert(response.message);
+                            GCMS.alert(response.message);
 
                         }
 
@@ -282,7 +282,7 @@
 
                     error: function() {
 
-                        alert("Error while saving.");
+                        GCMS.alert("Error while saving.");
 
                     }
 

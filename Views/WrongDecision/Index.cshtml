@@ -93,7 +93,7 @@
                 el('CaseNo').innerHTML = html;
             } catch (e) {
                 console.error(e);
-                alert('Failed to load case numbers.');
+                GCMS.alert('Failed to load case numbers.');
             } finally {
                 el('caseNoLoader').style.display = 'none';
                 el('CaseNo').disabled = false;
@@ -106,7 +106,7 @@
 
             const res = await fetch(`/WrongDecision/GetCaseDetails?caseRegId=${this.value}`);
             const d = await res.json();
-            if (!d) { alert('No details found for this case.'); return; }
+            if (!d) { GCMS.alert('No details found for this case.'); return; }
 
             el('AppellantName').value = d.appellantName || '';
             el('RespondentDept').value = d.respondentDept || '';
@@ -122,38 +122,38 @@
             if (!el('CaseNo').value) { el('errCaseNo').textContent = 'Case No is required'; ok = false; }
             if (!ok) return;
 
-            if (!confirm('Are you sure you want to make this case decision undecided?')) return;
+            GCMS.confirm('Are you sure you want to make this case decision undecided?', async function () {
+                const payload = {
+                    caseTypeId: parseInt(el('CaseTypeId').value),
+                    caseRegId: parseInt(el('CaseNo').value),
+                    caseNo: el('CaseNo').selectedOptions[0].text,
+                    appellantName: el('AppellantName').value,
+                    respondentDept: el('RespondentDept').value,
+                    advocateName: el('AdvocateName').value,
+                    decisionDate: el('DecisionDate').value,
+                    decisionType: el('DecisionType').value
+                };
 
-            const payload = {
-                caseTypeId: parseInt(el('CaseTypeId').value),
-                caseRegId: parseInt(el('CaseNo').value),
-                caseNo: el('CaseNo').selectedOptions[0].text,
-                appellantName: el('AppellantName').value,
-                respondentDept: el('RespondentDept').value,
-                advocateName: el('AdvocateName').value,
-                decisionDate: el('DecisionDate').value,
-                decisionType: el('DecisionType').value
-            };
-
-            el('btnSubmit').disabled = true;
-            try {
-                const res = await fetch('/WrongDecision/Save', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
-                    },
-                    body: JSON.stringify(payload)
-                });
-                const r = await res.json();
-                alert(r.message);
-                if (r.success) resetForm();
-            } catch (e) {
-                console.error(e);
-                alert('Save failed due to a network or server error.');
-            } finally {
-                el('btnSubmit').disabled = false;
-            }
+                el('btnSubmit').disabled = true;
+                try {
+                    const res = await fetch('/WrongDecision/Save', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                        },
+                        body: JSON.stringify(payload)
+                    });
+                    const r = await res.json();
+                    GCMS.alert(r.message);
+                    if (r.success) resetForm();
+                } catch (e) {
+                    console.error(e);
+                    GCMS.alert('Save failed due to a network or server error.');
+                } finally {
+                    el('btnSubmit').disabled = false;
+                }
+            });
         });
 
         function resetForm() {

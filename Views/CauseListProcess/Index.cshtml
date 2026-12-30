@@ -153,7 +153,6 @@
                 ]
             });
 
-            $('.dt-buttons').hide();
 
             // ── Load list (SP Action 1: hearing date + court code) ──
             function loadGeneratedList() {
@@ -182,7 +181,7 @@
                         if (!r || !r.success) {
                             causeListTable.draw();
                             $("#TotalCount").val(0);
-                            alert((r && r.message) || "Unable to load cause list.");
+                            GCMS.alert((r && r.message) || "Unable to load cause list.");
                             return;
                         }
 
@@ -207,7 +206,7 @@
                     error: function () {
                         if (mySeq !== requestSeq) return;
                         $("#TotalCount").val(0);
-                        alert("Unable to load cause list.");
+                        GCMS.alert("Unable to load cause list.");
                     }
                 });
             }
@@ -236,30 +235,30 @@
 
                 if (!isValid) return;
 
-                if (!confirm("Are you sure you want to generate the cause list?")) return;
+                GCMS.confirm("Are you sure you want to generate the cause list?", function () {
+                    $("#btnGenerate").prop("disabled", true);
 
-                $("#btnGenerate").prop("disabled", true);
-
-                $.ajax({
-                    url: '/CauseListProcess/Generate',
-                    type: 'POST',
-                    headers: { RequestVerificationToken: token },
-                    data: {
-                        DocId: $("#DocId").val(),
-                        HearingDate: hearingDate,
-                        CauseListType: causeListType,
-                        DocDate: docDate
-                    },
-                    success: function (r) {
-                        alert(r.message);
-                        if (r.success) loadGeneratedList();
-                    },
-                    error: function () {
-                        alert("Generation Failed");
-                    },
-                    complete: function () {
-                        $("#btnGenerate").prop("disabled", false);
-                    }
+                    $.ajax({
+                        url: '/CauseListProcess/Generate',
+                        type: 'POST',
+                        headers: { RequestVerificationToken: token },
+                        data: {
+                            DocId: $("#DocId").val(),
+                            HearingDate: hearingDate,
+                            CauseListType: causeListType,
+                            DocDate: docDate
+                        },
+                        success: function (r) {
+                            GCMS.alert(r.message);
+                            if (r.success) loadGeneratedList();
+                        },
+                        error: function () {
+                            GCMS.alert("Generation Failed");
+                        },
+                        complete: function () {
+                            $("#btnGenerate").prop("disabled", false);
+                        }
+                    });
                 });
             });
 
@@ -282,7 +281,7 @@
                 var data = causeListTable.rows({ search: 'applied' }).data().toArray();
 
                 if (data.length === 0) {
-                    alert("No data to export.");
+                    GCMS.alert("No data to export.");
                     return;
                 }
 

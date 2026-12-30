@@ -28,7 +28,6 @@
                     <option value="@c.CaseTypeMastId">@(!string.IsNullOrWhiteSpace(c.CaseType) ? c.CaseType : c.CaseTypeEng)</option>
                 }
             </select>
-            <span class="text-danger" id="errCaseType"></span>
         </div>
 
         <div class="col-md-4 mb-3">
@@ -39,7 +38,6 @@
             <div id="caseNoLoader" class="text-muted small mt-1" style="display:none;">
                 <span class="spinner-border spinner-border-sm me-1"></span>Loading case numbers...
             </div>
-            <span class="text-danger" id="errCaseNo"></span>
         </div>
 
         <div class="col-md-4 mb-3">
@@ -67,7 +65,6 @@
             <label class="form-label">Decision Date<span class="text-danger">*</span></label>
             <input type="date" id="DecisionDate" class="form-control"
                    min="@DateTime.Today.ToString("yyyy-MM-dd")" />
-            <span class="text-danger" id="errDecisionDate"></span>
         </div>
 
         <div class="col-md-12 mb-3">
@@ -199,20 +196,6 @@
                 GCMS.alert(message, 'error');
             }
 
-            function initSelect(element) {
-                if (element.length && !element.hasClass('select2-hidden-accessible')) {
-                    element.select2({
-                        width: '100%',
-                        placeholder: 'Select an option',
-                        allowClear: true
-                    });
-                }
-            }
-
-            function clearErrors() {
-                $('#errCaseType, #errCaseNo, #errDecisionDate').text('');
-            }
-
             // ============================================
             // 3. QUILL EDITOR (load na ho to baaki page chale)
             // ============================================
@@ -252,10 +235,6 @@
             // ============================================
             // 4. SELECT2 INITIALIZATION
             // ============================================
-
-            initSelect($('#CaseTypeId'));
-            initSelect($('#CaseNo'));
-            initSelect($('#DecisionPurposeId'));
 
             // ============================================
             // 5. LOAD CASE NUMBERS
@@ -373,7 +352,7 @@
                 );
 
                 $('#memberRows').append(row);
-                initSelect(row.find('.row-member'));
+                GCMS.initSelect2(row);
                 renumber();
             }
 
@@ -412,33 +391,28 @@
             $('#btnSubmit').on('click', function (event) {
 
                 event.preventDefault();
-                clearErrors();
-
-                var isValid = true;
 
                 if (!getVal('#CaseTypeId')) {
-                    $('#errCaseType').text('Case Type is required');
-                    isValid = false;
+                    warn('Case Type is required.');
+                    return;
                 }
 
                 if (!getVal('#CaseNo')) {
-                    $('#errCaseNo').text('Case No is required');
-                    isValid = false;
+                    warn('Case No is required.');
+                    return;
                 }
 
                 // Decision Date: required + aaj ya future
                 var decisionDate = getVal('#DecisionDate');
 
                 if (!decisionDate) {
-                    $('#errDecisionDate').text('Decision Date is required');
-                    isValid = false;
+                    warn('Decision Date is required.');
+                    return;
                 }
                 else if (decisionDate < todayLocal()) {
-                    $('#errDecisionDate').text('Decision Date cannot be a past date.');
-                    isValid = false;
+                    warn('Decision Date cannot be a past date.');
+                    return;
                 }
-
-                if (!isValid) return;
 
                 // Member IDs
                 var memberIds = [];

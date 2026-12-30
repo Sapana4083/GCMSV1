@@ -31,7 +31,12 @@
     <div class="row mb-3">
         <div class="col-md-4 mb-3">
             <label asp-for="HearingDate" class="form-label"></label>
-            <input asp-for="HearingDate" type="date" class="form-control" id="hearingDate" />
+            <input asp-for="HearingDate"
+                   type="date"
+                   class="form-control"
+                   id="hearingDate"
+                   min="@DateTime.Today.ToString("yyyy-MM-dd")"
+                   data-allow-input="false" />
         </div>
         <div class="col-md-4 mb-3">
             <label asp-for="BenchNo" class="form-label"></label>
@@ -107,7 +112,11 @@
 
                     <div class="col-md-6 mb-3">
                         <label class="form-label">Hearing Date</label>
-                        <input type="date" class="form-control" id="modalHearingDate" />
+                        <input type="date"
+                               class="form-control"
+                               id="modalHearingDate"
+                               min="@DateTime.Today.ToString("yyyy-MM-dd")"
+                               data-allow-input="false" />
                     </div>
 
                     <div class="col-md-6 mb-3">
@@ -229,7 +238,6 @@
                     ]
                 });
 
-                $('.dt-buttons').hide();
             }
 
             function renderTable() {
@@ -269,7 +277,7 @@
                     currentRows = data || [];
                     renderTable();
                 }).fail(function () {
-                    alert("Unable to load hearing cause list.");
+                    GCMS.alert("Unable to load hearing cause list.");
                 });
             }
 
@@ -360,10 +368,10 @@
                     hearingModal.hide();
                     loadCauseList();
                 } else {
-                    alert(response.message || "Save failed.");
+                    GCMS.alert(response.message || "Save failed.");
                 }
             }).fail(function () {
-                alert("Unable to save hearing cause list.");
+                GCMS.alert("Unable to save hearing cause list.");
             });
         });
 

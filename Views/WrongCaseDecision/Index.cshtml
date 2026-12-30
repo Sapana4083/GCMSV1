@@ -382,7 +382,7 @@
                         });
                     },
                     error: function () {
-                        alert('Unable to load case numbers.');
+                        GCMS.alert('Unable to load case numbers.');
                     }
                 });
             });
@@ -428,7 +428,7 @@
                         );
                     },
                     error: function () {
-                        alert('Unable to load case details.');
+                        GCMS.alert('Unable to load case details.');
                     }
                 });
             });
@@ -445,14 +445,18 @@
             });
 
             // Prevent accidental duplicate submission
-            $('#caseDecisionForm').on('submit', function () {
+            $('#caseDecisionForm').on('submit', function (e) {
+                e.preventDefault();
+
                 if (!$('#CaseType').val() || !$('#CaseNo').val()) {
-                    alert('Please select Case Type and Case No.');
+                    GCMS.alert('Please select Case Type and Case No.', 'warning');
                     return false;
                 }
 
-                return confirm(
-                    'Are you sure you want to make this case undecided?'
+                var form = this;
+                GCMS.confirm(
+                    'Are you sure you want to make this case undecided?',
+                    function () { form.submit(); }
                 );
             });
         });

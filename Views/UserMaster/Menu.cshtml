@@ -387,7 +387,7 @@
 
                 if ($("#MenuName").val().trim() == "") {
 
-                    alert("Please Enter Menu Name");
+                    GCMS.alert("Please Enter Menu Name");
                     return;
 
                 }
@@ -446,13 +446,13 @@
 
                         if (r.success) {
 
-                            alert("Saved Successfully");
+                            GCMS.alert("Saved Successfully");
                             location.reload();
 
                         }
                         else {
 
-                            alert(r.message);
+                            GCMS.alert(r.message);
 
                         }
 
@@ -460,7 +460,7 @@
 
                     error: function() {
 
-                        alert("Save Failed");
+                        GCMS.alert("Save Failed");
 
                     }
 
@@ -542,28 +542,19 @@
             // Delete
             //==========================
             $(document).on("click", ".delete", function() {
+                var id = $(this).data("id");
 
-                if (!confirm("Are you sure?"))
-                    return;
-
-                $.post("/UserMaster/DeleteMenu",
-                    {
-                        id: $(this).data("id")
-                    },
-                    function(r) {
-
-                        if (r.success) {
-
-                            location.reload();
-
-                        }
-                        else {
-
-                            alert(r.message);
-
-                        }
-
-                    });
+                GCMS.confirm("Are you sure?", function() {
+                    $.post("/UserMaster/DeleteMenu",
+                        { id: id },
+                        function(r) {
+                            if (r.success) {
+                                location.reload();
+                            } else {
+                                GCMS.alert(r.message);
+                            }
+                        });
+                });
 
             });
 

@@ -216,7 +216,6 @@
                 ]
             });
 
-            $('.dt-buttons').hide();
         });
 
         $("#btnPrint").click(function () {
@@ -272,7 +271,7 @@
                 data: { id: id },
                 success: function (data) {
                     if (!data) {
-                        alert("No data returned from server");
+                        GCMS.alert("No data returned from server");
                         return;
                     }
 
@@ -351,12 +350,12 @@
     },
     success: function (r) {
         console.log("SUCCESS RESPONSE:", r);
-        alert(JSON.stringify(r));
+        GCMS.alert(JSON.stringify(r));
     },
     error: function (xhr, status, err) {
         console.log("XHR STATUS:", xhr.status);
         console.log("XHR RESPONSE:", xhr.responseText);
-        alert("AJAX ERROR: " + xhr.status + " - " + xhr.responseText);
+        GCMS.alert("AJAX ERROR: " + xhr.status + " - " + xhr.responseText);
     }
 });
         });

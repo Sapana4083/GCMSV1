@@ -185,7 +185,6 @@
                 ]
             });
 
-            $('.dt-buttons').hide();
         });
         $("#btnPrint").click(function() {
 
@@ -244,7 +243,7 @@
                     console.log(data);
 
                     if (!data) {
-                        alert("No data returned from server");
+                        GCMS.alert("No data returned from server");
                         return;
                     }
 
@@ -299,11 +298,11 @@
                         rcsatDepartmentModal.hide();
                         location.reload();
                     } else {
-                        alert(r.message);
+                        GCMS.alert(r.message);
                     }
                 },
                 error: function() {
-                    alert("Save Failed");
+                    GCMS.alert("Save Failed");
                 }
             });
         });

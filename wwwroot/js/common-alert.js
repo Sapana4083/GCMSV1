@@ -107,14 +107,14 @@
         modalEl = document.getElementById(MODAL_ID);
 
         modalEl.querySelector('.gcms-alert-ok').addEventListener('click', function () {
-            var cb = confirmCallback || pendingCallback;
-            confirmCallback = null;
-            pendingCallback = null;
+            if (typeof confirmCallback === 'function') {
+                pendingCallback = confirmCallback;
+                confirmCallback = null;
+            }
             bsModal.hide();
-            if (typeof cb === 'function') cb();
         });
 
-        // Cross (X) ya Cancel se band ho to bhi alert wala callback chalao (redirect na atke)
+        // Run callbacks after the modal closes; confirm callbacks reach here only after OK.
         modalEl.addEventListener('hidden.bs.modal', function () {
             var cb = pendingCallback;
             pendingCallback = null;
@@ -165,6 +165,19 @@
 
     window.GCMS.confirm = function (message, onYes) {
         show(message, 'warning', onYes, true);
+    };
+
+    window.GCMS.alertMessages = function (messages) {
+        var index = 0;
+
+        function showNext() {
+            if (!Array.isArray(messages) || index >= messages.length) return;
+
+            var item = messages[index++];
+            window.GCMS.alert(item.message, item.type, showNext);
+        }
+
+        showNext();
     };
 
 })(window, document);   

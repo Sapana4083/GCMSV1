@@ -226,7 +226,6 @@
                     }]
             });
 
-            $(".dt-buttons").hide();
 
         });
 
@@ -363,7 +362,7 @@
                     }
                     else {
 
-                        alert(r.message);
+                        GCMS.alert(r.message);
 
                     }
 
@@ -371,7 +370,7 @@
 
                 error: function() {
 
-                    alert("Save Failed");
+                    GCMS.alert("Save Failed");
 
                 }
 

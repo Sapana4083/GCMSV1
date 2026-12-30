@@ -3,28 +3,6 @@
     var caseTypes = ViewBag.CaseTypeList as List<GCMS.Models.CaseTypeMaster>;
 }
 
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-<style>
-    .select2-container {
-        width: 100% !important;
-    }
-
-        .select2-container .select2-selection--single {
-            height: 38px !important;
-            display: flex;
-            align-items: center;
-        }
-
-    .select2-container--default .select2-selection--single .select2-selection__rendered {
-        line-height: 1.5 !important;
-        padding-left: 12px;
-    }
-
-    .select2-container--default .select2-selection--single .select2-selection__arrow {
-        height: 36px !important;
-    }
-</style>
-
 <div class="container-fluid bg-light rounded-4 m-auto shadow py-4 px-3 mt-3">
 
     @Html.AntiForgeryToken()
@@ -141,9 +119,6 @@
 </div>
 
 @section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-    
-
     <script>
         const el = id => document.getElementById(id);
         const mainIds = ['AppellantName', 'RespondentDept', 'AdvocateName', 'DecisionDate', 'DecisionType'];
@@ -151,14 +126,6 @@
         const empty = '<option value="">Select an option</option>';
 
         function clear(ids) { ids.forEach(id => el(id).value = ''); }
-
-        // Chaaron dropdowns par Select2 (built-in search box ke saath)
-        $(function () {
-            $('#CaseTypeId, #CaseNo, #ExCaseTypeId, #ExCaseNo').select2({
-                width: '100%',
-                placeholder: 'Select an option'
-            });
-        });
 
         // Select2 ki value badalne ke baad display refresh
         function setSelect(id, value) {
@@ -180,7 +147,7 @@
                     .trigger('change.select2');
             } catch (e) {
                 console.error(e);
-                alert('Failed to load case numbers.');
+                GCMS.alert('Failed to load case numbers.');
             } finally {
                 el(loader).style.display = 'none';
                 $('#' + noSel).prop('disabled', false);
@@ -193,7 +160,7 @@
 
             const res = await fetch(`/CaseReopen/GetCaseInfo?caseRegId=${el(noSel).value}`);
             const d = await res.json();
-            if (!d) { alert('No details found for this case.'); return; }
+            if (!d) { GCMS.alert('No details found for this case.'); return; }
 
             Object.entries(map).forEach(([key, id]) => el(id).value = d[key] || '');
         }
@@ -232,44 +199,44 @@
             if (!el('CaseNo').value) { el('errCaseNo').textContent = 'Case No is required'; ok = false; }
             if (!ok) return;
 
-            if (!confirm('Are you sure you want to re-open this case?')) return;
+            GCMS.confirm('Are you sure you want to re-open this case?', async function () {
+                const exNo = el('ExCaseNo');
+                const payload = {
+                    caseTypeId: parseInt(el('CaseTypeId').value),
+                    caseRegId: parseInt(el('CaseNo').value),
+                    appellantName: el('AppellantName').value,
+                    respondentDept: el('RespondentDept').value,
+                    advocateName: el('AdvocateName').value,
+                    existingDecisionDate: el('DecisionDate').value || null,
+                    decisionType: el('DecisionType').value,
+                    exCaseTypeId: el('ExCaseTypeId').value ? parseInt(el('ExCaseTypeId').value) : null,
+                    exCaseNo: exNo.value ? exNo.selectedOptions[0].text : null,
+                    exAppellantName: el('ExAppellantName').value,
+                    exRespondentDept: el('ExRespondentDept').value,
+                    exAdvocateName: el('ExAdvocateName').value,
+                    exDecisionType: el('ExDecisionType').value
+                };
 
-            const exNo = el('ExCaseNo');
-            const payload = {
-                caseTypeId: parseInt(el('CaseTypeId').value),
-                caseRegId: parseInt(el('CaseNo').value),
-                appellantName: el('AppellantName').value,
-                respondentDept: el('RespondentDept').value,
-                advocateName: el('AdvocateName').value,
-                existingDecisionDate: el('DecisionDate').value || null,
-                decisionType: el('DecisionType').value,
-                exCaseTypeId: el('ExCaseTypeId').value ? parseInt(el('ExCaseTypeId').value) : null,
-                exCaseNo: exNo.value ? exNo.selectedOptions[0].text : null,
-                exAppellantName: el('ExAppellantName').value,
-                exRespondentDept: el('ExRespondentDept').value,
-                exAdvocateName: el('ExAdvocateName').value,
-                exDecisionType: el('ExDecisionType').value
-            };
-
-            el('btnSubmit').disabled = true;
-            try {
-                const res = await fetch('/CaseReopen/Save', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
-                    },
-                    body: JSON.stringify(payload)
-                });
-                const r = await res.json();
-                alert(r.message);
-                if (r.success) resetForm();
-            } catch (e) {
-                console.error(e);
-                alert('Save failed due to a network or server error.');
-            } finally {
-                el('btnSubmit').disabled = false;
-            }
+                el('btnSubmit').disabled = true;
+                try {
+                    const res = await fetch('/CaseReopen/Save', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                        },
+                        body: JSON.stringify(payload)
+                    });
+                    const r = await res.json();
+                    GCMS.alert(r.message);
+                    if (r.success) resetForm();
+                } catch (e) {
+                    console.error(e);
+                    GCMS.alert('Save failed due to a network or server error.');
+                } finally {
+                    el('btnSubmit').disabled = false;
+                }
+            });
         });
 
         function resetForm() {

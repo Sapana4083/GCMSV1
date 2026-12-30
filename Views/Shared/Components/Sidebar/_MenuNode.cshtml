@@ -2,14 +2,12 @@
 @{
     int depth = ViewData["Depth"] as int? ?? 0;
     bool isTop = depth == 0;
-    bool hasChildren = Model.Children != null && Model.Children.Any();
-
     string currentPath = Context.Request.Path.Value ?? "";
     bool isActive = !string.IsNullOrEmpty(Model.MenuUrl)
         && currentPath.Equals(Model.MenuUrl, StringComparison.OrdinalIgnoreCase);
 }
 
-@if (hasChildren)
+@if (Model.Children is { Count: > 0 } children)
 {
     <li class="@(isTop ? "nav-item dd-parent" : "dropdown-submenu1 dd-parent")">
         <a href="#" class="@(isTop ? "nav-link dropdown-toggle" : "dropdown-item dropdown-toggle")">
@@ -19,7 +17,7 @@
         </a>
 
         <ul class="dropdown-menu">
-            @foreach (var child in Model.Children)
+            @foreach (var child in children)
             {
                 var childViewData = new ViewDataDictionary(ViewData);
                 childViewData["Depth"] = depth + 1;

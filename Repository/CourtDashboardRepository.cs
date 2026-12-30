@@ -11,7 +11,8 @@ namespace GCMS.Repository
 
         public CourtDashboardRepository(IConfiguration configuration)
         {
-            _connectionString = configuration.GetConnectionString("RcsatOracle");
+            _connectionString = configuration.GetConnectionString("RcsatOracle")
+                ?? throw new InvalidOperationException("Connection string 'RcsatOracle' is not configured.");
         }
 
         public async Task<List<CourtDashboardViewModel>> GetCourtDashboardDataAsync()
@@ -65,7 +66,7 @@ namespace GCMS.Repository
                     {
                         dashboard.Add(new CourtDashboardViewModel
                         {
-                            CourtName = reader["COURT_NAME"]?.ToString(),
+                            CourtName = reader.GetString(reader.GetOrdinal("COURT_NAME")),
                             RegisteredCases = reader["Registered_Cases"] != DBNull.Value
                                 ? Convert.ToInt32(reader["Registered_Cases"]) : 0,
                             Decided = reader["Decided"] != DBNull.Value

@@ -173,7 +173,7 @@
             });
 
             if (cases.length === 0) {
-                alert("Please add at least one case row.");
+                GCMS.alert("Please add at least one case row.");
                 return;
             }
 
@@ -189,12 +189,12 @@
                 })
             }).done(function (r) {
                 if (r.success) {
-                    alert(r.message);
+                    GCMS.alert(r.message);
                 } else {
-                    alert(r.message);
+                    GCMS.alert(r.message);
                 }
             }).fail(function () {
-                alert("Save Failed");
+                GCMS.alert("Save Failed");
             });
         });
     </script>

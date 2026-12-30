@@ -347,7 +347,6 @@
                 ]
             });
 
-            $('.dt-buttons').hide();
 
             loadDistricts();
 
@@ -421,7 +420,7 @@
 
                 },
                 error: function() {
-                    alert("Save Failed");
+                    GCMS.alert("Save Failed");
                 }
 
             });
@@ -576,7 +575,7 @@
                     }
                     else {
 
-                        alert(r.message);
+                        GCMS.alert(r.message);
 
                     }
 
@@ -584,7 +583,7 @@
 
                 error: function() {
 
-                    alert("Save Failed");
+                    GCMS.alert("Save Failed");
 
                 }
 
@@ -596,36 +595,22 @@
         // Delete
         //─────────────────────────────────────────────
         $(document).on("click", ".delete", function() {
-
-            if (!confirm("Are you sure want to delete?"))
-                return;
-
             var id = $(this).data("id");
 
-            $.ajax({
-
-                url: '/Master/DeleteSDO',
-
-                type: 'POST',
-
-                data: { id: id },
-
-                success: function(r) {
-
-                    if (r.success) {
-
-                        location.reload();
-
+            GCMS.confirm("Are you sure want to delete?", function() {
+                $.ajax({
+                    url: '/Master/DeleteSDO',
+                    type: 'POST',
+                    data: { id: id },
+                    success: function(r) {
+                        if (r.success) {
+                            location.reload();
+                        }
+                    },
+                    error: function() {
+                        GCMS.alert("Delete Failed");
                     }
-
-                },
-
-                error: function() {
-
-                    alert("Delete Failed");
-
-                }
-
+                });
             });
 
         });

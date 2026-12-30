@@ -14,7 +14,8 @@ namespace GCMS.Repository.Implementations
 
         public LinkedCaseRepository(IConfiguration configuration)
         {
-            _connectionString = configuration.GetConnectionString("RcsatOracle");
+            _connectionString = configuration.GetConnectionString("RcsatOracle")
+                ?? throw new InvalidOperationException("Connection string 'RcsatOracle' is not configured.");
         }
 
         public async Task<List<LinkedCaseRowViewModel>> GetLinkedCasesAsync(string mainCase)
@@ -41,7 +42,7 @@ namespace GCMS.Repository.Implementations
             return list;
         }
 
-        public async Task<LinkedCaseRowViewModel> GetByCaseNoAsync(string caseNo)
+        public async Task<LinkedCaseRowViewModel?> GetByCaseNoAsync(string caseNo)
         {
             const string sql = @"
                 SELECT TRN_RCSAT_CASEID, COURTCODE, CASE_TYPEE, CASE_NO, CALCASE, MINCASE,
@@ -94,8 +95,12 @@ namespace GCMS.Repository.Implementations
             command.Parameters.Add(new OracleParameter("caseNo", row.CaseNo ?? (object)DBNull.Value));
             command.Parameters.Add(new OracleParameter("calCase", row.CalCase ?? (object)DBNull.Value));
             command.Parameters.Add(new OracleParameter("mainCase", row.MainCase ?? (object)DBNull.Value));
-            command.Parameters.Add(new OracleParameter("insdt", (object)row.InstitutionDate ?? DBNull.Value));
-            command.Parameters.Add(new OracleParameter("hdt", (object)row.HearingDate ?? DBNull.Value));
+            command.Parameters.Add(new OracleParameter("insdt", row.InstitutionDate.HasValue
+                ? (object)row.InstitutionDate.Value
+                : DBNull.Value));
+            command.Parameters.Add(new OracleParameter("hdt", row.HearingDate.HasValue
+                ? (object)row.HearingDate.Value
+                : DBNull.Value));
             command.Parameters.Add(new OracleParameter("appName", row.AppellantName ?? (object)DBNull.Value));
             command.Parameters.Add(new OracleParameter("respName", row.RespondentName ?? (object)DBNull.Value));
             command.Parameters.Add(new OracleParameter("ctype", row.CType ?? (object)DBNull.Value));

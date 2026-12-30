@@ -2,8 +2,18 @@
 
 @{
     ViewData["Title"] = "District Master";
-    var states = ViewBag.StateList as List<GCMS.Models.StateMaster>;
-    var divisions = ViewBag.DivisionList as List<GCMS.Models.DivisionMaster>;
+    object? stateList = ViewBag.StateList;
+    object? divisionList = ViewBag.DivisionList;
+    List<GCMS.Models.StateMaster> states = new();
+    List<GCMS.Models.DivisionMaster> divisions = new();
+    if (stateList is List<GCMS.Models.StateMaster> stateOptions)
+    {
+        states = stateOptions;
+    }
+    if (divisionList is List<GCMS.Models.DivisionMaster> divisionOptions)
+    {
+        divisions = divisionOptions;
+    }
 }
 <div class="container-fluid bg-light rounded-4 shadow m-3 py-4 px-3">
     <div class="d-flex justify-content-between mb-3 border-bottom border-3 pb-3">
@@ -165,7 +175,7 @@
                                     Select State
                                 </option>
 
-                                @foreach (var s in states)
+                                @foreach (var s in states ?? new List<GCMS.Models.StateMaster>())
                                 {
                                     <option value="@s.StateMastId">
                                         @s.StateName
@@ -187,7 +197,7 @@
                                     Select Division
                                 </option>
 
-                                @foreach (var d in divisions)
+                                @foreach (var d in divisions ?? new List<GCMS.Models.DivisionMaster>())
                                 {
                                     <option value="@d.DivisionMastId">
                                         @d.DivisionName
@@ -307,7 +317,6 @@
                     ]
                 });
 
-                $('.dt-buttons').hide();
             });
             $("#btnPrint").click(function() {
 
@@ -369,7 +378,7 @@
                         console.log(data);
 
                         if (data == null) {
-                            alert("No data returned from server");
+                            GCMS.alert("No data returned from server");
                             return;
                         }
 
@@ -388,7 +397,7 @@
 
                     error: function(xhr) {
                         console.log(xhr.responseText);
-                        alert("Error loading district.");
+                        GCMS.alert("Error loading district.");
                     }
                 });
 
@@ -438,13 +447,13 @@
                         }
                         else {
 
-                            alert(r.message);
+                            GCMS.alert(r.message);
 
                         }
 
                     },
                     error: function() {
-                        alert("Save Failed");
+                        GCMS.alert("Save Failed");
                     }
 
                 });
@@ -452,19 +461,15 @@
             });
 
             $(document).on("click", ".delete", function() {
-
-                if (!confirm("Are you sure?"))
-                    return;
-
                 var id = $(this).data("id");
 
-                $.post("/Master/DeleteDistrict",
-                    { id: id },
-                    function() {
-
-                        location.reload();
-
-                    });
+                GCMS.confirm("Are you sure?", function() {
+                    $.post("/Master/DeleteDistrict",
+                        { id: id },
+                        function() {
+                            location.reload();
+                        });
+                });
 
             });
 

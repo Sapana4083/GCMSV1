@@ -365,13 +365,6 @@
 
                 </form>
 
-                @if (TempData["Error"] != null)
-                {
-                    <div class="alert alert-danger my-3">
-                        @TempData["Error"]
-                    </div>
-                }
-
                 <div class="footer-note">Secure Access &middot; Judiciary Portal</div>
 
             </div>
@@ -379,21 +372,6 @@
     </div>
 
 </div>
-
-@if (TempData["Error"] != null)
-{
-    <div class="toast-container position-fixed bottom-0 end-0 p-3">
-        <div id="loginToast" class="toast text-bg-danger" role="alert">
-            <div class="toast-header">
-                <strong class="me-auto">Login Failed</strong>
-                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
-            </div>
-            <div class="toast-body">
-                @TempData["Error"]
-            </div>
-        </div>
-    </div>
-}
 
 @section Scripts {
     <script>

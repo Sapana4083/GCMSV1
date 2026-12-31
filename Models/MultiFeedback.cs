@@ -5,7 +5,7 @@
         public long UpdateId { get; set; }
         public DateTime? HearingDate { get; set; }
         public DateTime? NextHearingDate { get; set; }
-        public List<MultiFeedbackRow> Rows { get; set; } = new();
+        public List<MultiFeedbackRow> Rows { get; set; } = [];
     }
 
     public class MultiFeedbackRow
@@ -30,6 +30,6 @@
     {
         public long UpdateId { get; set; }
         public string Status { get; set; } = "";
-        public List<MultiFeedbackFetchRow> Rows { get; set; } = new();
+        public List<MultiFeedbackFetchRow> Rows { get; set; } = [];
     }
 }

@@ -18,6 +18,7 @@
     var purposeOpts = pageOptions.purposeOpts;
     var emptyOpt = '<option value="">Select an option</option>';
     var fetchTableInitialized = false;
+    var fetchPending = false;
 
     /** @param {unknown} value */
     function esc(value) {
@@ -169,9 +170,18 @@
 
     $('#btnSubmit').on('click', function () {
         var hearingDate = inputValue($('#HearingDate'));
+        var nextHearingDate = inputValue($('#NextHearingDate'));
 
         if (!hearingDate) {
             warn('Hearing Date is required.');
+            return;
+        }
+        if (!nextHearingDate) {
+            warn('Next Hearing Date is required.');
+            return;
+        }
+        if (nextHearingDate < ($('#NextHearingDate').attr('min') || '')) {
+            warn('Next Hearing Date must be after today.');
             return;
         }
 
@@ -226,7 +236,11 @@
             type: 'POST',
             contentType: 'application/json',
             headers: { RequestVerificationToken: token() },
-            data: JSON.stringify({ hearingDate: hearingDate, rows: rows }),
+            data: JSON.stringify({
+                hearingDate: hearingDate,
+                nextHearingDate: nextHearingDate,
+                rows: rows
+            }),
             success: function (result) {
                 if (result.success) {
                     window.GCMS.alert(result.message, 'success', resetForm);
@@ -243,16 +257,17 @@
         });
     });
 
-    $('#btnFetchAll').on('click', function () {
-        var hearingDate = inputValue($('#HearingDate'));
-
+    function fetchByHearingDate(hearingDate) {
         if (!hearingDate) {
             warn('Hearing Date is required.');
             return;
         }
+        if (fetchPending) return;
 
         window.GCMS.confirm('All cases of this hearing date will be saved. Continue?', function () {
-            $('#btnFetchAll').prop('disabled', true);
+            fetchPending = true;
+            $('#HearingDate').prop('disabled', true);
+            $('#hearingDateHelp').text('Fetching and saving cases...');
             $.ajax({
                 url: '/MultiFeedback/FetchByDate',
                 type: 'POST',
@@ -288,14 +303,22 @@
                     fail('Request failed.');
                 },
                 complete: function () {
-                    $('#btnFetchAll').prop('disabled', false);
+                    fetchPending = false;
+                    $('#HearingDate').prop('disabled', false);
+                    $('#hearingDateHelp').text('Selecting a date fetches its cases after confirmation. Past dates are unavailable.');
                 }
             });
         });
+    }
+
+    $('#HearingDate').on('change', function () {
+        var hearingDate = inputValue($(this));
+        if (hearingDate) fetchByHearingDate(hearingDate);
     });
 
     function resetForm() {
         $('#HearingDate').val('');
+        $('#NextHearingDate').val('');
         $('#rows').empty();
         destroyFetchTable();
         $('#fetchRows').empty();

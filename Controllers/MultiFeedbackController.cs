@@ -58,6 +58,12 @@ namespace GCMS.Controllers
                 if (model.HearingDate.Value.Date < DateTime.Today)
                     return Json(new { success = false, message = "Hearing Date cannot be in the past." });
 
+                if (model.NextHearingDate == null)
+                    return Json(new { success = false, message = "Next Hearing Date is required." });
+
+                if (model.NextHearingDate.Value.Date <= DateTime.Today)
+                    return Json(new { success = false, message = "Next Hearing Date must be after today." });
+
                 model.Rows = (model.Rows ?? new())
                     .Where(r => r.CaseTypeId != null || !string.IsNullOrWhiteSpace(r.CaseNo)).ToList();
 

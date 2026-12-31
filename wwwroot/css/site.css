@@ -313,6 +313,54 @@ button[onclick="window.print()"] {
     }
 }
 
+.case-registration-list .dataTables_wrapper {
+    width: 100%;
+    min-width: 0;
+}
+
+.case-registration-list .dataTables_wrapper .dataTables_filter label {
+    flex-wrap: wrap;
+}
+
+.case-registration-list .dataTables_wrapper .dataTables_filter input {
+    max-width: 100%;
+}
+
+.case-registration-list #tblCaseRegistration {
+    width: 100% !important;
+}
+
+.case-registration-list #tblCaseRegistration th,
+.case-registration-list #tblCaseRegistration td {
+    vertical-align: middle;
+}
+
+.case-registration-list #tblCaseRegistration td {
+    overflow-wrap: anywhere;
+}
+
+.case-registration-list #tblCaseRegistration .case-no-link {
+    white-space: nowrap;
+}
+
+.case-registration-list .dtr-details {
+    width: 100%;
+}
+
+@media (max-width: 575.98px) {
+    .case-registration-list .dataTables_wrapper .dataTables_filter input {
+        flex: 1 1 10rem;
+        min-width: 0;
+    }
+
+    .case-registration-list .dataTables_wrapper .dataTables_paginate {
+        float: none;
+        width: 100%;
+        overflow-x: auto;
+        white-space: nowrap;
+    }
+}
+
 #loader {
     position: fixed;
     inset: 0;

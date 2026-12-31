@@ -23,7 +23,6 @@
 
 @if (alerts.Count > 0)
 {
-    <script>
-        window.GCMS.alertMessages(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(alerts)));
-    </script>
+        <script id="tempDataAlertsConfig" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(alerts))</script>
+        <script src="~/js/shared--temp-data-alerts.js" asp-append-version="true"></script>
 }

@@ -4,6 +4,7 @@
     {
         public long UpdateId { get; set; }
         public DateTime? HearingDate { get; set; }
+        public DateTime? NextHearingDate { get; set; }
         public List<MultiFeedbackRow> Rows { get; set; } = new();
     }
 

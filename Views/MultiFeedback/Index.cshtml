@@ -3,6 +3,7 @@
     var caseTypes = ViewBag.CaseTypeList as List<GCMS.Models.CaseTypeMaster> ?? new();
     var purposes = ViewBag.CasePurposeList as List<GCMS.Models.CasePurposeMaster> ?? new();
     var minimumHearingDate = DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var minimumNextHearingDate = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 }
 
 
@@ -26,14 +27,13 @@
             <label class="form-label">Hearing Date<span class="text-danger">*</span></label>
             <input type="date" id="HearingDate" class="form-control"
                    min="@minimumHearingDate" data-allow-input="false" aria-describedby="hearingDateHelp" />
-            <div id="hearingDateHelp" class="form-text">Past dates are unavailable.</div>
+            <div id="hearingDateHelp" class="form-text" aria-live="polite">Selecting a date fetches its cases after confirmation. Past dates are unavailable.</div>
         </div>
-
-        <div class="col-md-8 mb-3 d-flex align-items-end justify-content-end">
-            <button type="button" id="btnFetchAll" class="btn btn-outline-primary"
-                    title="Save all cases of this hearing date">
-                <i class="bi bi-download"></i> Fetch All Cases
-            </button>
+        <div class="col-md-4 mb-3">
+            <label class="form-label" for="NextHearingDate">Next Hearing Date<span class="text-danger">*</span></label>
+            <input type="date" id="NextHearingDate" class="form-control"
+                   min="@minimumNextHearingDate" data-allow-input="false" aria-describedby="nextHearingDateHelp" required />
+            <div id="nextHearingDateHelp" class="form-text">Choose a date after today.</div>
         </div>
     </div>
 

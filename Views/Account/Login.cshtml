@@ -1,4 +1,4 @@
-﻿@model GCMS.ViewModels.LoginViewModel
+@model GCMS.ViewModels.LoginViewModel
 @{
     Layout = "~/Views/Shared/_LoginLayout.cshtml";
     ViewData["Title"] = "Login";
@@ -374,59 +374,6 @@
 </div>
 
 @section Scripts {
-    <script>
-        $(document).ready(function () {
-
-            $("#togglePassword").click(function () {
-                var pw = $("#password");
-                var icon = $(this).find("i");
-                if (pw.attr("type") === "password") {
-                    pw.attr("type", "text");
-                    icon.removeClass("bi-eye").addClass("bi-eye-slash");
-                } else {
-                    pw.attr("type", "password");
-                    icon.removeClass("bi-eye-slash").addClass("bi-eye");
-                }
-            });
-
-            $("#btnLogin").click(function () {
-
-                var userName = $("#UserName").val();
-                var password = $("#Password").val();
-
-                if (userName === "" || password === "") {
-                    return;
-                }
-
-                $("#loader").css("display", "flex");
-
-                $.ajax({
-                    url: '@Url.Action("Login", "Account")',
-                    type: 'POST',
-
-                    data: {
-                        UserName: userName,
-                        Password: password
-                    },
-
-                    success: function (response) {
-
-                        $("#loader").hide();
-
-                        if (response.success) {
-                            window.location.href = response.redirectUrl;
-                        } else {
-                            showToast(response.message);
-                        }
-                    },
-
-                    error: function () {
-                        $("#loader").hide();
-                        showToast("Something went wrong.");
-                    }
-                });
-            });
-
-        });
-    </script>
+    <script id="loginConfig" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(new { loginUrl = Url.Action("Login", "Account") }))</script>
+        <script src="~/js/account-login.js" asp-append-version="true"></script>
 }

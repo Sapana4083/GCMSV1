@@ -1,0 +1,12 @@
+.caseno-loader {
+        display: none;
+        font-size: 13px;
+        color: #6c757d;
+        margin-top: 4px;
+    }
+
+    .caseno-loader .spinner-border {
+        width: 0.9rem;
+        height: 0.9rem;
+        margin-right: 6px;
+    }

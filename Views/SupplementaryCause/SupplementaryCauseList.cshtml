@@ -7,20 +7,9 @@
     var purposes = ViewBag.CasePurposeList as List<GCMS.Models.CasePurposeMaster>;
 }
 
-<style>
-    .caseno-loader {
-        display: none;
-        font-size: 13px;
-        color: #6c757d;
-        margin-top: 4px;
-    }
-
-    .caseno-loader .spinner-border {
-        width: 0.9rem;
-        height: 0.9rem;
-        margin-right: 6px;
-    }
-</style>
+@section Styles {
+    <link rel="stylesheet" href="~/css/views/supplementary-cause-list.css" asp-append-version="true" />
+}
 
 <div class="container-fluid bg-light rounded-4 m-auto shadow py-4 px-3 mt-3">
     <div class="container-fluid bg-light rounded-4 m-auto shadow py-4 px-3">
